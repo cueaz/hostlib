@@ -1,0 +1,32 @@
+{
+  "name": "@hostlib/web",
+  "version": "0.0.0",
+  "description": "Module-scoped Window and Worker APIs",
+  "license": "MIT",
+  "author": "cueaz",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/cueaz/hostlib.git",
+    "directory": "packages/web"
+  },
+  "type": "module",
+  "publishConfig": {
+    "access": "public"
+  },
+  "exports": {
+    "./window": {
+      "types": "./dist/window.d.ts",
+      "default": "./dist/globals.js"
+    },
+    "./worker": {
+      "types": "./dist/worker.d.ts",
+      "default": "./dist/globals.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "prepack": "node ../../tools/generator/index.ts web"
+  }
+}

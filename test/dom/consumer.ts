@@ -4,8 +4,8 @@
  * SPDX-License-Identifier: MIT
  */
 
-import { globals as page } from 'hostlib/web/window';
-import { globals as worker } from 'hostlib/web/worker';
+import { globals as page } from '@hostlib/web/window';
+import { globals as worker } from '@hostlib/web/worker';
 
 declare global {
   var consumerOnly: number;

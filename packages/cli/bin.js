@@ -5,7 +5,7 @@
  * SPDX-License-Identifier: MIT
  */
 
-import manifest from 'hostlib/manifest.json' with { type: 'json' };
+import manifest from './dist/manifest.json' with { type: 'json' };
 
 const usage = `hostlib list
 hostlib find <name>
@@ -13,7 +13,7 @@ hostlib diff <left> <right>
 
 Compare declared global names only. Shared names do not imply compatibility.`;
 
-function run([command, ...args]) {
+const run = ([command, ...args]) => {
   const [left, right] = args;
   const entries = Object.entries(manifest);
   if (!command || command === '--help') return usage;
@@ -26,7 +26,7 @@ function run([command, ...args]) {
       if (api.globals?.includes(left)) matches.push(`globals.${left}`);
       if (api.exports?.includes(left)) matches.push(`export ${left}`);
       if (api.types.includes(left)) matches.push(`type ${left}`);
-      return matches.length ? [`hostlib/${path}  ${matches.join(', ')}`] : [];
+      return matches.length ? [`@hostlib/${path}  ${matches.join(', ')}`] : [];
     });
     return results.join('\n') || `No declaration for ${left}`;
   }
@@ -46,5 +46,6 @@ function run([command, ...args]) {
   }
   process.exitCode = 1;
   return usage;
-}
+};
+
 console.log(run(process.argv.slice(2)));

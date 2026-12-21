@@ -1,0 +1,29 @@
+{
+  "name": "@hostlib/cli",
+  "version": "0.0.0",
+  "description": "Inspect hostlib API surfaces",
+  "license": "MIT",
+  "author": "cueaz",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/cueaz/hostlib.git",
+    "directory": "packages/cli"
+  },
+  "type": "module",
+  "publishConfig": {
+    "access": "public"
+  },
+  "bin": {
+    "hostlib": "./bin.js"
+  },
+  "files": [
+    "bin.js",
+    "dist/manifest.json"
+  ],
+  "engines": {
+    "node": ">=24.11.0"
+  },
+  "scripts": {
+    "prepack": "node ../../tools/generator/index.ts cli"
+  }
+}

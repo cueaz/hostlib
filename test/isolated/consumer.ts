@@ -4,15 +4,15 @@
  * SPDX-License-Identifier: MIT
  */
 
-import { Buffer } from 'hostlib/node/buffer';
-import { readFile } from 'hostlib/node/fs/promises';
-import { globals as node } from 'hostlib/node/globals';
+import { Buffer } from '@hostlib/node/buffer';
+import { readFile } from '@hostlib/node/fs/promises';
+import { globals as node } from '@hostlib/node/globals';
 import {
   type Request as PageRequest,
   globals as page,
   type RequestInit,
-} from 'hostlib/web/window';
-import { globals as worker } from 'hostlib/web/worker';
+} from '@hostlib/web/window';
+import { globals as worker } from '@hostlib/web/worker';
 
 const options: RequestInit = { method: 'GET' };
 const request: PageRequest = new page.Request('/', options);
@@ -38,7 +38,7 @@ worker.self.document;
 // @ts-expect-error No Node API on window.
 page.document.defaultView?.process;
 // @ts-expect-error Native constructor is on globals, not the ESM namespace.
-(await import('hostlib/web/window')).Request;
+(await import('@hostlib/web/window')).Request;
 // @ts-expect-error Unknown encoding.
 await readFile('hello.txt', 'unknown');
 

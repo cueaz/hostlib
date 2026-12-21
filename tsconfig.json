@@ -1,5 +1,11 @@
 {
-  "extends": "./tsconfig.base.json",
-  "include": ["src/**/*.ts", "test/isolated.ts"],
-  "references": [{ "path": "./test/dom" }]
+  "extends": ["./tsconfig.base.json"],
+  "compilerOptions": {
+    "types": ["node"],
+    "lib": ["esnext"],
+    "resolveJsonModule": true,
+    "allowImportingTsExtensions": true
+  },
+  "include": ["packages/node/package.json", "tools/**/*.ts", "test/*.test.ts"],
+  "references": [{ "path": "./test/isolated" }, { "path": "./test/dom" }]
 }

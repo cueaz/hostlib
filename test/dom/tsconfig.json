@@ -1,10 +1,9 @@
 {
-  "extends": "../../tsconfig.base.json",
+  "extends": ["../../tsconfig.base.json"],
   "compilerOptions": {
-    "lib": ["ES2024", "DOM"],
-    "composite": true,
-    "noEmit": false,
-    "emitDeclarationOnly": true,
+    "lib": ["es2024", "dom"],
+    "types": [],
+    "skipLibCheck": false,
     "outDir": "../../node_modules/.tmp/dom"
   },
   "include": ["*.ts"]
