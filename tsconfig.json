@@ -1,0 +1,5 @@
+{
+  "extends": "./tsconfig.base.json",
+  "include": ["src/**/*.ts", "test/isolated.ts"],
+  "references": [{ "path": "./test/dom" }]
+}
