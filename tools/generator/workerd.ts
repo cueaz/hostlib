@@ -16,7 +16,10 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   isClassDeclaration,
+  isExportAssignment,
   isFunctionDeclaration,
+  isIdentifier,
+  isInterfaceDeclaration,
   isModuleBlock,
   isModuleDeclaration,
   isStringLiteral,
@@ -34,13 +37,19 @@ const metadata = (name: string) =>
   ).version as string;
 const version = metadata('@cloudflare/workers-types');
 const release = metadata('workerd');
-const date = release.split('.')[1]!.replace(/(....)(..)(..)/, '$1-$2-$3');
+const releaseDate = (v: string) => {
+  const match = /^\d+\.(\d{4})(\d{2})(\d{2})\.(\d+)$/.exec(v);
+  if (!match) throw new Error(`Unknown Cloudflare version format: ${v}`);
+  return { date: `${match[1]}-${match[2]}-${match[3]}`, patch: match[4] };
+};
+const { date, patch } = releaseDate(release);
+const declarations = releaseDate(version);
 
 export const runWorker = (
   script: string,
   modules: Record<string, string> = {},
 ) => {
-  if (release.slice(2) !== version.slice(2))
+  if (date !== declarations.date || patch !== declarations.patch)
     throw new Error('Update workerd and workers-types together');
   using dir = mkdtempDisposableSync(join(tmpdir(), 'hostlib-workerd-'));
   const files = Object.entries({ 'test.js': script, ...modules }).map(
@@ -79,20 +88,32 @@ export default {test(){
 }};`),
   ) as { bindings: string[]; workers: string[] };
 
-export const projectWorkerd = (api: API): Entry[] => {
-  const source = `@cloudflare/workers-types@${version}/index.d.ts`;
-  const raw = readFileSync(
-    new URL(
-      './index.d.ts',
-      import.meta.resolve('@cloudflare/workers-types/package.json'),
-    ),
-    'utf8',
-  );
+// Follow the public export assignment instead of depending on the internal
+// namespace name used by a specific workers-types release.
+export const readWorkers = (api: API, raw: string) => {
   using lease = api.createSourceFile('input.d.ts', raw);
   const file = lease.sourceFile;
-  const runtime = inspect();
+  const assignments = file.statements.flatMap((statement) => {
+    if (
+      !isModuleDeclaration(statement) ||
+      !isStringLiteral(statement.name) ||
+      statement.name.text !== 'cloudflare:workers' ||
+      !statement.body ||
+      !isModuleBlock(statement.body)
+    )
+      return [];
+    return statement.body.statements.filter(isExportAssignment);
+  });
+  const assignment = assignments[0];
+  if (
+    assignments.length !== 1 ||
+    !assignment?.isExportEquals ||
+    !isIdentifier(assignment.expression)
+  )
+    throw new Error('Review cloudflare:workers export assignment');
+  const namespace = assignment.expression.text;
   const native = new Set<string>();
-  const types: string[] = [];
+  const types = new Set<string>();
   let isolated = raw;
   for (const node of [...file.statements].reverse()) {
     if (!isModuleDeclaration(node)) continue;
@@ -104,12 +125,16 @@ export const projectWorkerd = (api: API): Entry[] => {
         raw.slice(start, node.end).replace(/[^\n]/g, '') +
         isolated.slice(node.end);
     } else if (
-      node.name.getText(file) === 'CloudflareWorkersModule' &&
+      node.name.text === namespace &&
       node.body &&
       isModuleBlock(node.body)
     ) {
       for (const member of node.body.statements) {
-        if (isTypeAliasDeclaration(member) || isClassDeclaration(member)) {
+        if (
+          isTypeAliasDeclaration(member) ||
+          isClassDeclaration(member) ||
+          isInterfaceDeclaration(member)
+        ) {
           const name = member.name!.text;
           const params = member.typeParameters;
           const generics = params?.length
@@ -118,18 +143,37 @@ export const projectWorkerd = (api: API): Entry[] => {
           const args = params?.length
             ? `<${params.map((p) => p.name.text).join(', ')}>`
             : '';
-          types.push(
-            `export type ${name}${generics} = Workers.${name}${args};`,
-          );
+          types.add(`export type ${name}${generics} = Workers.${name}${args};`);
         }
         if (isFunctionDeclaration(member) || isClassDeclaration(member))
           native.add(member.name!.text);
         else if (isVariableStatement(member))
           for (const d of member.declarationList.declarations)
             native.add(d.name.getText(file));
+        else if (
+          !isTypeAliasDeclaration(member) &&
+          !isInterfaceDeclaration(member)
+        )
+          throw new Error(
+            `Unsupported cloudflare:workers member at ${member.getStart(file)}`,
+          );
       }
     }
   }
+  return { isolated, namespace, types, native };
+};
+
+export const projectWorkerd = (api: API): Entry[] => {
+  const source = `@cloudflare/workers-types@${version}/index.d.ts`;
+  const raw = readFileSync(
+    new URL(
+      './index.d.ts',
+      import.meta.resolve('@cloudflare/workers-types/package.json'),
+    ),
+    'utf8',
+  );
+  const { isolated, namespace, types, native } = readWorkers(api, raw);
+  const runtime = inspect();
   using dir = mkdtempDisposableSync(join(tmpdir(), 'hostlib-cf-'));
   const root = join(dir.path, 'globals.d.ts');
   writeFileSync(root, isolated);
@@ -149,7 +193,7 @@ export const projectWorkerd = (api: API): Entry[] => {
     throw new Error('Missing WorkerEntrypoint');
   const text = [
     `// Adapted by hostlib from ${source}`,
-    "import type { Cloudflare, Rpc, CloudflareWorkersModule as Workers } from '../globals.js';",
+    `import type { Cloudflare, Rpc, ${namespace} as Workers } from '../globals.js';`,
     ...types,
     ...exports.map(
       (name) => `export declare const ${name}: typeof Workers.${name};`,

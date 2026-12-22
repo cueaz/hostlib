@@ -13,6 +13,18 @@ import {
 } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import type { Node } from 'typescript/ast';
+import {
+  isArrayLiteralExpression,
+  isAwaitExpression,
+  isCallExpression,
+  isExpressionStatement,
+  isIdentifier,
+  isObjectLiteralExpression,
+  isPropertyAssignment,
+  isStringLiteral,
+} from 'typescript/ast/is';
+import type { API } from 'typescript/sync';
 
 export const upstream = fileURLToPath(
   new URL('./node_modules/@typescript/dom-lib-generator/', import.meta.url),
@@ -24,30 +36,73 @@ const pin = /TypeScript-DOM-lib-generator\/tar\.gz\/([a-f0-9]{40})/.exec(
 );
 if (!pin) throw new Error('Missing DOM generator revision');
 export const revision = pin[1]!;
-export const generateDom = () => {
+
+// Reuse the upstream worker call, including any new options. Only the output
+// name and exposure set differ. Never modify the installed generator.
+export const registerDedicatedWorker = (api: API, source: string) => {
+  using lease = api.createSourceFile('build.ts', source);
+  const file = lease.sourceFile;
+  const additions: { at: number; code: string }[] = [];
+  let dedicated = false;
+  const visit = (statement: Node): void => {
+    if (!isExpressionStatement(statement)) {
+      statement.forEachChild(visit);
+      return;
+    }
+    const call = isAwaitExpression(statement.expression)
+      ? statement.expression.expression
+      : statement.expression;
+    if (
+      !isCallExpression(call) ||
+      !isIdentifier(call.expression) ||
+      call.expression.text !== 'emitFlavor'
+    )
+      return;
+    const options = call.arguments.find(isObjectLiteralExpression);
+    if (!options) return;
+    const fields = new Map(
+      options.properties
+        .filter(isPropertyAssignment)
+        .map((p) => [
+          isStringLiteral(p.name) ? p.name.text : p.name.getText(file),
+          p.initializer,
+        ]),
+    );
+    const name = fields.get('name');
+    if (!name || !isStringLiteral(name)) return;
+    if (name.text === 'dedicatedworker') dedicated = true;
+    if (name.text !== 'sharedworker') return;
+    const exposure = fields.get('global');
+    if (!exposure || !isArrayLiteralExpression(exposure)) return;
+    const start = call.getStart(file);
+    let code = call.getText(file);
+    const edits = [
+      { node: name, value: '"dedicatedworker"' },
+      { node: exposure, value: '["DedicatedWorker", "Worker"]' },
+    ];
+    for (const { node, value } of edits.sort((a, b) => b.node.end - a.node.end))
+      code =
+        code.slice(0, node.getStart(file) - start) +
+        value +
+        code.slice(node.end - start);
+    additions.push({ at: statement.getStart(file), code });
+  };
+  visit(file);
+  if (dedicated) return source;
+  if (additions.length !== 1)
+    throw new Error('Review upstream Worker flavor registration');
+  const { at, code } = additions[0]!;
+  return `${source.slice(0, at)}await ${code};\n${source.slice(at)}`;
+};
+
+export const generateDom = (api: API) => {
   const build = mkdtempDisposableSync(join(local, '.build-'));
   try {
     for (const dir of ['src', 'inputfiles'])
       cpSync(join(upstream, dir), join(build.path, dir), { recursive: true });
     const script = join(build.path, 'src/build.ts');
     const source = readFileSync(script, 'utf8');
-    const start =
-      '    emitFlavor(webidl, new Set(knownTypes.Worker), {\n      name: "webworker",';
-    if (source.split(start).length !== 2)
-      throw new Error('Review upstream Worker flavor registration');
-    writeFileSync(
-      script,
-      source.replace(
-        start,
-        `    await emitFlavor(webidl, new Set(knownTypes.Worker), {
-      name: "dedicatedworker",
-      global: ["DedicatedWorker", "Worker"],
-      outputFolder,
-      compilerBehavior,
-    });
-${start}`,
-      ),
-    );
+    writeFileSync(script, registerDedicatedWorker(api, source));
     execFileSync(process.execPath, [script], {
       cwd: build.path,
       stdio: 'inherit',

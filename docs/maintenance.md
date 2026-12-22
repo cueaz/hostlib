@@ -37,10 +37,10 @@ matches these against package exports, validates references and type checks
 the staged consumer before replacing outputs.
 
 - **Web** runs the pinned TypeScript DOM lib generator from a temporary copy.
-  The upstream combined worker flavor remains available. A guarded insertion
-  adds a dedicated worker flavor with the Worker and DedicatedWorker exposure
-  sets. Review the insertion when the upstream build changes. Check WebRef,
-  MDN and other generator inputs together with the pinned revision.
+  The adapter reads the build script's syntax tree and copies the shared
+  worker registration with the DedicatedWorker and Worker exposure sets.
+  If upstream already registers dedicatedworker, it uses that registration.
+  Check WebRef, MDN and other generator inputs together with the pinned revision.
 - **Node** loads the declaration program from the installed `@types/node`
   entry point. Every canonical `node:` module gets a subpath through the
   package wildcard. The adapter groups split module declarations, preserves
@@ -62,6 +62,33 @@ A global access path and a native export can point to the same declaration.
 Preserve both public access paths when the runtime provides them. Test
 identity and type resolution separately. Never infer runtime availability
 from the presence of a type name alone.
+
+## What an upstream update can change
+
+A reproducible build can still remove APIs. Inspect the declaration diff
+before merging an update. Each host has a different boundary.
+
+| Host | Changes picked up automatically | Changes requiring review |
+| --- | --- | --- |
+| Web | Members in the six configured profiles, including the current generator's iterable declarations | New profiles, a changed build entry point, a different registration structure, or changes to the declaration file layout |
+| Node | Canonical `node:` modules, nested paths, overloads and merged declarations in the active type program | New dependency packages beyond Undici, new kinds of global augmentation, package layout changes, or built-ins absent from the declarations |
+| workerd | Supported declarations in the standard globals file and the namespace exported by `cloudflare:workers` | Other ambient modules, experimental declarations, deployment-specific flags, new declaration kinds, or a different module export structure |
+
+For Web, compare the original declaration portion of each standard profile
+with the pinned generator's baselines. Dedicated worker has its own exposure
+tests because the current upstream revision has no dedicated worker baseline.
+
+For workerd, inspect every `declare module` in the standard input on upgrade.
+Only `cloudflare:workers` currently has a native subpath. A declared value
+is re-exported only when the runtime exposes it. Conversely, a runtime value
+without a corresponding declaration is omitted. The runtime tests check the
+selected names for identity. They do not establish that every runtime name
+was selected or that every compatibility date behaves the same way.
+
+The upgrade fixtures exercise a new nested Node module, reformatted and
+reordered Web registrations, and Cloudflare namespace renames and merged
+interfaces. They also exercise failures for unrecognized source structures.
+Run the full suite on the actual lockfile update before accepting it.
 
 ## Dependency automation
 

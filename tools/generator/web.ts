@@ -19,7 +19,7 @@ const profiles = {
 } as const;
 
 export const projectWeb = (api: API) => {
-  using build = generateDom();
+  using build = generateDom(api);
   return Object.entries(profiles).map(([name, [flavor, scope]]) => {
     const file = `${flavor}.generated.d.ts`;
     return projectAmbient(
