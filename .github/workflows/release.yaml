@@ -1,0 +1,176 @@
+name: release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      release_id:
+        description: Resume a verified draft by numeric GitHub release ID
+        required: true
+        type: string
+
+permissions: {}
+
+jobs:
+  prepare:
+    if: github.ref == 'refs/heads/main' && (vars.HOSTLIB_RELEASES == 'bootstrap' || vars.HOSTLIB_RELEASES == 'publish')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+    outputs:
+      plan: ${{ steps.plan.outputs.plan }}
+    steps:
+      - uses: googleapis/release-please-action@668c1de704f17c706ec89857d41bc761a4835d9a # v5.0.2
+        if: github.event_name == 'push'
+        id: release
+        with:
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+      - id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RESUME: ${{ inputs.release_id }}
+          CLI: ${{ steps.release.outputs['packages/cli--id'] }}
+          NODE: ${{ steps.release.outputs['packages/node--id'] }}
+          WEB: ${{ steps.release.outputs['packages/web--id'] }}
+          WORKERD: ${{ steps.release.outputs['packages/workerd--id'] }}
+          PATHS: ${{ steps.release.outputs.paths_released || '[]' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          repo="repos/$GITHUB_REPOSITORY"
+          plan='[]'
+          for id in "$CLI" "$NODE" "$WEB" "$WORKERD" "$RESUME"; do
+            [[ -n "$id" ]] || continue
+            [[ "$id" =~ ^[0-9]+$ ]]
+            gh api "$repo/releases/$id" > release.json
+            jq -e '.draft and (.prerelease | not)' release.json
+            tag=$(jq -er '.tag_name' release.json)
+            sha=$(jq -er '.target_commitish' release.json)
+            [[ "$sha" =~ ^[a-f0-9]{40}$ ]]
+            [[ "$tag" =~ ^(hostlib|node|web|workerd)-v([0-9]+\.[0-9]+\.[0-9]+)$ ]]
+            key=${BASH_REMATCH[1]}
+            version=${BASH_REMATCH[2]}
+            if [[ "$key" == hostlib ]]; then
+              key=cli
+              name=hostlib
+            else
+              name="@hostlib/$key"
+            fi
+            gh api "$repo/git/ref/tags/$tag" |
+              jq -e --arg sha "$sha" '.object.type == "commit" and .object.sha == $sha'
+            gh api "$repo/compare/$sha...$GITHUB_SHA" |
+              jq -e --arg sha "$sha" '.merge_base_commit.sha == $sha'
+            plan=$(jq -c --arg id "$id" --arg key "$key" --arg name "$name" --arg sha "$sha" --arg version "$version" --arg tag "$tag" \
+              '. + [{$id,$key,$name,$sha,$version,$tag}]' <<< "$plan")
+          done
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            jq -e --argjson paths "$PATHS" '([.[] | "packages/" + .key] | sort) == ($paths | sort)' <<< "$plan"
+          else
+            jq -e 'length == 1' <<< "$plan"
+          fi
+          echo "plan=$plan" >> "$GITHUB_OUTPUT"
+
+  verify:
+    needs: prepare
+    if: needs.prepare.outputs.plan != '[]'
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        package: ${{ fromJSON(needs.prepare.outputs.plan) }}
+    uses: ./.github/workflows/check.yaml
+    with:
+      ref: ${{ matrix.package.sha }}
+      release_id: ${{ matrix.package.id }}
+
+  publish:
+    needs: [prepare, verify]
+    if: vars.HOSTLIB_RELEASES == 'publish' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write
+    strategy:
+      fail-fast: false
+      matrix:
+        package: ${{ fromJSON(needs.prepare.outputs.plan) }}
+    concurrency:
+      group: npm-${{ matrix.package.key }}
+    steps:
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: '12.30.1'
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24.19.0'
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: candidates-${{ matrix.package.id }}-${{ github.run_attempt }}
+          digest-mismatch: error
+          path: ${{ runner.temp }}/candidates
+      - working-directory: ${{ runner.temp }}/candidates
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MODE: ${{ vars.HOSTLIB_RELEASES }}
+          KEY: ${{ matrix.package.key }}
+          NAME: ${{ matrix.package.name }}
+          VERSION: ${{ matrix.package.version }}
+          TAG: ${{ matrix.package.tag }}
+          SHA: ${{ matrix.package.sha }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" |
+            jq -e '.object.type == "commit" and .object.sha == env.SHA'
+          archive="$KEY.tgz"
+          tar -xOf "$archive" package/package.json |
+            jq -e '.name == env.NAME and .version == env.VERSION and (has("scripts") | not) and
+              .publishConfig == {"access":"public"} and (.private != true) and
+              .repository.directory == ("packages/" + env.KEY) and
+              .repository.url == ("git+https://github.com/" + env.GITHUB_REPOSITORY + ".git")'
+          integrity="sha512-$(openssl dgst -sha512 -binary "$archive" | openssl base64 -A)"
+          base="https://registry.npmjs.org/$NAME"
+          nonce="$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          status=$(curl -sS --max-time 30 -o metadata.json -w '%{http_code}' "$base/$VERSION?check=$nonce")
+          if [[ "$status" == 404 ]]; then
+            [[ "$MODE" == publish ]] || { echo "Publish this initial version manually first." >&2; exit 1; }
+            pnpm publish "$archive" --no-git-checks --access public
+            curl -fsS --max-time 30 --retry 9 --retry-max-time 600 --retry-all-errors \
+              -o metadata.json "$base/$VERSION?published=$nonce"
+          elif [[ "$status" != 200 ]]; then
+            exit 1
+          fi
+          jq -e --arg integrity "$integrity" '.dist.integrity == $integrity' metadata.json
+          curl -fsS --max-time 30 --retry 9 --retry-max-time 600 --retry-all-errors \
+            -o published.tgz "$base/-/${NAME##*/}-$VERSION.tgz"
+          cmp "$archive" published.tgz
+
+  finalize:
+    needs: [prepare, publish]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    strategy:
+      fail-fast: false
+      matrix:
+        package: ${{ fromJSON(needs.prepare.outputs.plan) }}
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          ID: ${{ matrix.package.id }}
+          TAG: ${{ matrix.package.tag }}
+          SHA: ${{ matrix.package.sha }}
+        run: |
+          repo="repos/$GITHUB_REPOSITORY"
+          gh api "$repo/git/ref/tags/$TAG" |
+            jq -e '.object.type == "commit" and .object.sha == env.SHA'
+          gh api "$repo/releases/$ID" |
+            jq -e '.draft and .tag_name == env.TAG and .target_commitish == env.SHA'
+          gh api --method PATCH "$repo/releases/$ID" -F draft=false | jq -e '.draft == false'

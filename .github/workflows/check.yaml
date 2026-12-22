@@ -1,7 +1,13 @@
-# Copyright 2026-present cueaz
-# SPDX-License-Identifier: MIT
 name: check
 on:
+  workflow_call:
+    inputs:
+      ref:
+        type: string
+        required: true
+      release_id:
+        type: string
+        required: true
   pull_request:
   push:
     branches: [main]
@@ -14,6 +20,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.ref || github.sha }}
+          fetch-depth: ${{ github.event_name == 'pull_request' && '0' || '1' }}
           persist-credentials: false
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -23,8 +31,49 @@ jobs:
       - run: pnpm install --ignore-scripts --frozen-lockfile
       - run: pnpm test
       - run: bash tools/generated.sh check
+      - name: Compare API snapshots
+        if: github.event_name == 'pull_request'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if git cat-file -e "$BASE:packages/cli/dist/coverage.json"; then
+            git show "$BASE:packages/cli/dist/coverage.json" > "$RUNNER_TEMP/base.json"
+            node packages/cli/bin.js compare "$RUNNER_TEMP/base.json" > "$RUNNER_TEMP/api.json"
+            cat "$RUNNER_TEMP/api.json"
+            jq -r 'to_entries[] | "\(.key) → \(.value | length)  "' "$RUNNER_TEMP/api.json" >> "$GITHUB_STEP_SUMMARY"
+          fi
       - run: pnpm test:pack
+        env:
+          HOSTLIB_CANDIDATES: ${{ runner.temp }}/candidates
+      - run: bash test/release.sh "$RUNNER_TEMP/candidates"
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '26.15.1'
       - run: node --experimental-ffi --experimental-stream-iter --experimental-vfs test/node-runtime.mjs
+      - if: inputs.release_id != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: candidates-${{ inputs.release_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/candidates/*.tgz
+          if-no-files-found: error
+          retention-days: 7
+
+  upstream:
+    if: inputs.release_id == ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        host: [web, node, workerd]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: node tools/matrix.mjs ${{ matrix.host }}

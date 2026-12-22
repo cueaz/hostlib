@@ -1,5 +1,3 @@
-# Copyright 2026-present cueaz
-# SPDX-License-Identifier: MIT
 name: refresh generated packages
 on:
   push:
