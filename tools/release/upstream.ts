@@ -61,16 +61,24 @@ export const paired = (runtime: string[], types: string[]) => {
   throw new Error('No matching workerd and workers-types release');
 };
 
+// Only the flat, pinned default catalog is managed. The same key can occur
+// in other pnpm sections, including allowBuilds.
+export const catalogRow = (content: readonly string[], name: string) => {
+  const prefix = `  ${name.includes('@') ? `'${name}'` : name}: `;
+  let within = false;
+  const matches: number[] = [];
+  for (const [i, line] of content.entries()) {
+    if (/^[^\s#]/.test(line)) within = line.trimEnd() === 'catalog:';
+    if (within && line.startsWith(prefix)) matches.push(i);
+  }
+  if (matches.length !== 1)
+    throw new Error(`Expected one catalog entry for ${name}`);
+  return matches[0]!;
+};
 export const update = async (host: string, lookup = releases) => {
   const original = readFileSync(catalog, 'utf8');
   const content = original.split('\n');
-  const row = (key: string) => {
-    const index = content.findIndex((line) =>
-      line.startsWith(`  ${key.includes('@') ? `'${key}'` : key}: `),
-    );
-    if (index < 0) throw new Error(`Unknown catalog entry: ${key}`);
-    return index;
-  };
+  const row = (key: string) => catalogRow(content, key);
   const pin = (name: string, value: string) => {
     const index = row(name),
       line = content[index]!;

@@ -15,6 +15,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
+import { catalogRow } from './release/upstream.ts';
 
 // Exercise real published inputs without rewriting the maintainer's checkout.
 // Pin the adjacent versions so a network update cannot change the test case.
@@ -51,18 +52,15 @@ const nodeMajor = JSON.parse(
 ).version.split('.')[0];
 const maintained = host === 'node' && nodeMajor !== '26';
 const file = join(cwd, 'pnpm-workspace.yaml');
-let catalog = readFileSync(file, 'utf8');
+const catalog = readFileSync(file, 'utf8').split('\n');
 for (const [name, version] of Object.entries(cases[host]!)) {
-  const key = maintained ? 'node26' : name.startsWith('@') ? `'${name}'` : name;
-  const lines = catalog.split('\n');
-  const found = lines.filter((line) => line.startsWith(`  ${key}: `));
-  strictEqual(found.length, 1, name);
-  catalog = catalog.replace(
-    found[0]!,
-    `  ${key}: ${maintained ? 'npm:@types/node@' : ''}${version}`,
-  );
+  const key = maintained ? 'node26' : name;
+  const index = catalogRow(catalog, key);
+  const label = catalog[index]!.split(': ')[0]!;
+  catalog[index] =
+    `${label}: ${maintained ? 'npm:@types/node@' : ''}${version}`;
 }
-writeFileSync(file, catalog);
+writeFileSync(file, catalog.join('\n'));
 const run = (...args: string[]) =>
   execFileSync('pnpm', args, { cwd, stdio: 'inherit' });
 run('install', '--ignore-scripts', '--no-frozen-lockfile');

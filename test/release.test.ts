@@ -19,7 +19,7 @@ import {
   compareDeclarations,
 } from '../tools/release/compatibility.ts';
 import { bump, pending } from '../tools/release/plan.ts';
-import { candidates, paired } from '../tools/release/upstream.ts';
+import { candidates, catalogRow, paired } from '../tools/release/upstream.ts';
 
 it('selects only mature stable versions and intersects runtime and type releases', () => {
   const versions = {
@@ -141,3 +141,17 @@ it('checks changed declaration trees including overload order and optionality', 
     compare(nested.replace('x:string', 'x:string | any')).issues.length,
   ).toBeGreaterThan(0);
 }, 30000);
+
+it('scopes dependency changes to exactly one catalog entry', () => {
+  const input = [
+    'allowBuilds:',
+    '  workerd: false',
+    'catalog:',
+    '  workerd: 1.20261217.1',
+    'other:',
+    '  workerd: false',
+  ];
+  expect(catalogRow(input, 'workerd')).toBe(3);
+  expect(() => catalogRow(input.slice(0, 2), 'workerd')).toThrow();
+  expect(() => catalogRow([...input, ...input], 'workerd')).toThrow();
+});
