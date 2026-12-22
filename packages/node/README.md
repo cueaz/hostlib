@@ -90,6 +90,10 @@ const text = await readText('package.json', node.AbortSignal.timeout(5000));
 
 ## Compatibility
 
+The current declarations target Node 26. On Node 22 or 24, TypeScript can
+accept an API that your runtime lacks. Installing another version of
+`@types/node` does not retarget this package.
+
 Each built-in entry re-exports the native module. The available paths follow
 the `node:` declarations in the package's version of `@types/node`. Check
 your Node version, platform and flags before using experimental APIs.

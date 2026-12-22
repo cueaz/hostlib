@@ -1,6 +1,6 @@
 # hostlib
 
-Import browser, worker, and Node.js APIs in TypeScript without adding globals to every file.
+Type-check browser, worker, and Node.js code in one project without leaking globals between them.
 
 ## Why hostlib?
 

@@ -42,7 +42,7 @@ describe('runtime contracts', () => {
 });
 
 const cli = (...args: string[]) =>
-  execFileSync(process.execPath, ['packages/cli/bin.js', ...args], {
+  execFileSync(process.execPath, ['packages/cli/dist/bin.js', ...args], {
     encoding: 'utf8',
   });
 

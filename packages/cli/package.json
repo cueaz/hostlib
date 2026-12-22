@@ -1,7 +1,7 @@
 {
   "name": "hostlib",
   "version": "0.1.0",
-  "description": "Inspect hostlib API surfaces",
+  "description": "Generate Worker profiles and compare TypeScript host APIs",
   "license": "MIT",
   "author": "cueaz",
   "repository": {
@@ -14,10 +14,9 @@
     "access": "public"
   },
   "bin": {
-    "hostlib": "./bin.js"
+    "hostlib": "./dist/bin.js"
   },
   "files": [
-    "bin.js",
     "dist"
   ],
   "engines": {

@@ -108,7 +108,6 @@ for (const name of packages) {
     'LICENSE',
     'README.md',
     'package.json',
-    ...(name === 'cli' ? ['bin.js'] : []),
     ...files(`packages/${name}/dist`).map((file) =>
       file.slice(`packages/${name}/`.length),
     ),

@@ -7,6 +7,7 @@
 import { deepStrictEqual, strictEqual } from 'node:assert';
 import { execFileSync } from 'node:child_process';
 import {
+  chmodSync,
   copyFileSync,
   existsSync,
   mkdirSync,
@@ -97,8 +98,9 @@ const emitRuntime = async (
     strictEqual(module[name], original[name], `${path}#${name}`);
 };
 
-const compileProfile = (dir: string) => {
+const compileCli = (dir: string) => {
   const output = join(dir, 'cli/dist/profile');
+  const build = join(dir, 'compiled');
   execFileSync(
     process.execPath,
     [
@@ -115,11 +117,23 @@ const compileProfile = (dir: string) => {
       'node',
       '--rewriteRelativeImportExtensions',
       '--outDir',
-      output,
+      build,
+      '--rootDir',
+      join(packages, '..'),
+      '--noUncheckedIndexedAccess',
+      '--exactOptionalPropertyTypes',
+      join(packages, 'cli/src/bin.ts'),
       fileURLToPath(new URL('./profile.ts', import.meta.url)),
     ],
     { stdio: 'inherit' },
   );
+  renameSync(join(build, 'tools/generator'), output);
+  for (const name of ['api.js', 'bin.js'])
+    renameSync(
+      join(build, 'packages/cli/src', name),
+      join(dir, 'cli/dist', name),
+    );
+  chmodSync(join(dir, 'cli/dist/bin.js'), 0o755);
   copyFileSync(hosts.workerd.license, join(output, hosts.workerd.notice));
 };
 
@@ -238,7 +252,7 @@ export const emit = async (
   let preserveBackup = false;
   try {
     await stage(api, dir, entries);
-    if (targets.includes('cli')) compileProfile(dir);
+    if (targets.includes('cli')) compileCli(dir);
     for (const target of targets) {
       const dest = join(root, target, 'dist');
       const backup = join(dir, `old-${target}`);

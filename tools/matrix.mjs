@@ -61,7 +61,7 @@ const snapshot = 'packages/cli/dist/coverage.json';
 const diff = JSON.parse(
   execFileSync(
     process.execPath,
-    ['packages/cli/bin.js', 'compare', snapshot, resolve(snapshot)],
+    ['packages/cli/dist/bin.js', 'compare', snapshot, resolve(snapshot)],
     { cwd, encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 },
   ),
 );

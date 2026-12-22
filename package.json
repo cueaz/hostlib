@@ -12,7 +12,7 @@
     "format": "biome check --write",
     "test": "pnpm run check && vitest run && bash test/generated.sh",
     "test:pack": "node test/pack.ts",
-    "hostlib": "node packages/cli/bin.js",
+    "hostlib": "node packages/cli/dist/bin.js",
     "check:generated": "pnpm build && bash tools/generated.sh check"
   },
   "devDependencies": {

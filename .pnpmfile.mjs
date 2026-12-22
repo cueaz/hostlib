@@ -7,13 +7,9 @@
 export const hooks = {
   /** @param {Record<string, unknown>} manifest */
   beforePacking(manifest) {
-    if (
-      typeof manifest.name === 'string' &&
-      (manifest.name === 'hostlib' || manifest.name.startsWith('@hostlib/'))
-    ) {
-      delete manifest.devDependencies;
-      delete manifest.scripts;
-    }
+    if (manifest.private === true) return manifest;
+    delete manifest.devDependencies;
+    delete manifest.scripts;
     return manifest;
   },
 };

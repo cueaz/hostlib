@@ -23,7 +23,7 @@ it('marks maintained sources after any shebang', () => {
   const sources = [
     '.pnpmfile.mjs',
     'tools/matrix.mjs',
-    'packages/cli/bin.js',
+    ...files('packages/cli/src'),
     ...files('test'),
     ...files('tools/generator'),
     'tools/dom/generate.ts',

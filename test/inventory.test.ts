@@ -107,9 +107,13 @@ it('compares overload signatures, additions, removals and exclusions while ignor
   before.profiles['workerd/globals']['global:onmessage'].status = 'emitted';
   writeFileSync(file, JSON.stringify(before));
   const result = JSON.parse(
-    execFileSync(process.execPath, ['packages/cli/bin.js', 'compare', file], {
-      encoding: 'utf8',
-    }),
+    execFileSync(
+      process.execPath,
+      ['packages/cli/dist/bin.js', 'compare', file],
+      {
+        encoding: 'utf8',
+      },
+    ),
   );
   expect(result.added).toEqual(['node/fs/promises#value:writeFile']);
   expect(result.removed).toEqual([

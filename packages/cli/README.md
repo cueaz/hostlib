@@ -1,6 +1,6 @@
 # hostlib
 
-Find host APIs, compare declaration snapshots, and generate Cloudflare Worker profiles.
+Generate typed modules for your Worker’s compatibility date and check which APIs change across releases.
 
 ## Why use it?
 
