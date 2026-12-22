@@ -17,6 +17,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { hostNames } from '../tools/generator/hosts.ts';
 import { verifyWorker } from '../tools/generator/workerd.ts';
+import { verifyNodePackage } from './node-modules.ts';
 
 const packages = [...hostNames, 'cli'];
 const files = (dir: string) =>
@@ -118,6 +119,7 @@ verifyWorker(
   manifest['workerd/cloudflare/workers'].exports,
 );
 
+const coverage = verifyNodePackage(cwd, Object.keys(manifest));
 const examples: string[] = [];
 for (const doc of [
   'README.md',
@@ -151,6 +153,7 @@ for (const profile of ['isolated', 'dom']) {
         'false',
         '--noEmit',
         file,
+        coverage,
         ...examples,
       ],
       { cwd, stdio: 'inherit' },

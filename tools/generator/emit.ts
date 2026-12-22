@@ -14,6 +14,7 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs';
+import { isBuiltin } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import type { API } from 'typescript/sync';
@@ -66,9 +67,12 @@ const emitRuntime = async (
   { native, path, surface }: Entry,
   js: string,
 ) => {
-  const code = native
-    ? `export { ${surface.exports.join(', ')} } from '${native}';\n`
-    : 'export const globals = globalThis;\n';
+  const builtin = native?.startsWith('node:');
+  const code = builtin
+    ? `export * from '${native}';\nexport { default } from '${native}';\n`
+    : native
+      ? `export { ${surface.exports.join(', ')} } from '${native}';\n`
+      : 'export const globals = globalThis;\n';
   if (files.has(js))
     strictEqual(files.get(js), code, `Conflicting output ${path}`);
   else {
@@ -76,20 +80,21 @@ const emitRuntime = async (
     write(js, code);
   }
 
-  if (native === 'cloudflare:workers') return;
+  if (
+    native === 'cloudflare:workers' ||
+    (native && builtin && !isBuiltin(native))
+  )
+    return;
   const original = native ? await import(native) : { globals: globalThis };
-  for (const name of surface.exports) {
+  const expected = builtin ? Object.keys(original) : surface.exports;
+  for (const name of expected) {
     if (!Object.hasOwn(original, name))
       throw new Error(`Missing runtime export ${path}#${name}`);
   }
   const module = await import(pathToFileURL(js).href);
-  deepStrictEqual(
-    Object.keys(module).sort(),
-    [...surface.exports].sort(),
-    path,
-  );
+  deepStrictEqual(Object.keys(module).sort(), [...expected].sort(), path);
 
-  for (const name of surface.exports)
+  for (const name of expected)
     strictEqual(module[name], original[name], `${path}#${name}`);
 };
 
@@ -102,14 +107,35 @@ const stage = async (api: API, dir: string, entries: Entry[]) => {
   const manifest = createManifest(entries);
   write(join(dir, 'package.json'), '{"type":"module"}');
   const published = new Map<string, string>();
+  const byPath = new Map(entries.map((entry) => [entry.path, entry]));
   for (const [host, { pkg, license, notice }] of Object.entries(hosts)) {
     strictEqual(pkg.name, `@hostlib/${host}`);
     if (!entries.some((e) => e.path.startsWith(`${host}/`))) continue;
     mkdirSync(join(dir, host, 'dist'), { recursive: true });
     copyFileSync(license, join(dir, host, 'dist', notice));
-    for (const [key, output] of Object.entries(pkg.exports)) {
+    const outputs = Object.entries(pkg.exports).flatMap(([pattern, output]) => {
+      if (!output) return [];
+      if (pattern !== './*') return [{ key: pattern, output }];
+      return entries
+        .filter(
+          (e) =>
+            e.path.startsWith(`${host}/`) &&
+            !Object.hasOwn(pkg.exports, `.${e.path.slice(host.length)}`),
+        )
+        .map((entry) => {
+          const name = entry.path.slice(host.length + 1);
+          return {
+            key: `./${name}`,
+            output: {
+              types: output.types.replace('*', name),
+              default: output.default.replace('*', name),
+            },
+          };
+        });
+    });
+    for (const { key, output } of outputs) {
       const path = host + key.slice(1);
-      const entry = entries.find((e) => e.path === path);
+      const entry = byPath.get(path);
       if (!entry) throw new Error(`Unmapped entry ${path}`);
 
       const { surface } = entry;
@@ -118,13 +144,18 @@ const stage = async (api: API, dir: string, entries: Entry[]) => {
       const js = join(dir, host, output.default);
       await emitRuntime(files, entry, js);
       write(types, entry.text);
+      for (const [name, content] of entry.support ?? [])
+        write(join(dir, host, 'dist', name), content);
       const specifier = JSON.stringify(
-        `./${host}/${output.types.slice(2).replace(/\.d\.ts$/, '.js')}`,
+        `./${host}/${output.types.slice(2).replace(/\.d\.(c?)ts$/, '.$1js')}`,
       );
       const i = published.size;
-      checks.push(
-        `type Values${i} = Assert<Exact<keyof typeof import(${specifier}), ${names(surface.exports)}>>;`,
-      );
+      if (entry.native?.startsWith('node:'))
+        checks.push(`import ${specifier};`);
+      else
+        checks.push(
+          `type Values${i} = Assert<Exact<keyof typeof import(${specifier}), ${names(surface.exports)}>>;`,
+        );
       if (surface.globals)
         checks.push(
           `type Globals${i} = Assert<Exact<keyof import(${specifier}).Globals, ${names(['globalThis', ...surface.globals])}>>;`,

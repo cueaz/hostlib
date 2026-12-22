@@ -41,13 +41,13 @@ the staged consumer before replacing outputs.
   adds a dedicated worker flavor with the Worker and DedicatedWorker exposure
   sets. Review the insertion when the upstream build changes. Check WebRef,
   MDN and other generator inputs together with the pinned revision.
-- **Node** selects public roots in `node-source.ts`. The TypeScript checker
-  resolves aliases, merged declarations, overloads and referenced helpers
-  from the installed `@types/node`. The globals profile points to the same
-  Buffer exported by the native module. The profile narrows the two known
-  input unions for open handles and cancellation. Review new roots for
-  ambient dependencies and name collisions. The buffer types require
-  TypeScript's ESNext Float16 declarations even under ES2024.
+- **Node** loads the declaration program from the installed `@types/node`
+  entry point. Every canonical `node:` module gets a subpath through the
+  package wildcard. The adapter groups split module declarations, preserves
+  CommonJS export assignments and rewrites module specifiers to relative
+  declarations. Global augmentations target a private scope. The Undici
+  declaration graph and license ship with the package. TypeScript loads
+  ESNext Float16 and Disposable declarations for these types.
 - **Cloudflare** pairs workers-types and workerd by release suffix. The
   adapter strips ambient module blocks, probes actual global and native
   export names under the release compatibility date, and runs the emitted
@@ -95,3 +95,20 @@ keeps regenerated files in Renovate's own commit. Use one writer per branch.
 
 Run the same drift check on every proposed merge on that forge. GitHub
 Actions configuration alone does not enable CI on a separate Git server.
+
+## Reviewing Node updates
+
+Compare `pnpm hostlib list` and `pnpm hostlib explain node/fs/promises readFile`
+across the update. Changes to module names, type and value spaces, merged
+declarations and overload counts are checked against the input compiler
+program. The pack test discovers modules independently, compares the original
+and installed module properties, then imports every subpath in isolation.
+The runtime check compares all native namespace keys and object identities
+for built-ins supported by the running Node binary. An unavailable module
+still ships so the build host cannot narrow the target release.
+
+Keep declarations from separate projects nominally isolated. Check unique
+symbol names and multiplicity across programs, and use real handles, signals
+and streams from the same package in consumer tests. The CLI indexes declared
+names. Export assignments can expose platform-specific members, so CLI
+results alone cannot establish runtime support.

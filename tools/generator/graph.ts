@@ -49,6 +49,8 @@ export type Entry = {
   readonly original: string;
   text: string;
   native?: string;
+  support?: Map<string, string>;
+  bindingShape?: string[];
   projection?: { statements: number; headerLines: number; scope: string };
 };
 

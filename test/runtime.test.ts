@@ -67,6 +67,10 @@ describe('hostlib explain', () => {
     const readFile = cli('explain', 'node/fs/promises', 'readFile');
     expect(readFile).toContain('node/buffer#NonSharedBuffer');
     expect(readFile).toContain('fs/promises.d.ts:');
+    expect(readFile).toContain('node/fs/promises#FileHandle');
+    expect(cli('explain', 'node/events', 'Abortable')).toContain(
+      'node/globals#AbortSignal',
+    );
   });
   it('keeps dependencies in the selected web profile', () => {
     for (const path of ['web/window', 'web/worker']) {
@@ -99,4 +103,22 @@ it('distinguishes Worker scopes in the generated index', () => {
   expect(cli('find', 'WorkerEntrypoint')).toContain(
     '@hostlib/workerd/cloudflare/workers  export WorkerEntrypoint',
   );
+});
+
+it('reads real handles and preserves abort errors through the package', async () => {
+  const { open } = await import('@hostlib/node/fs/promises');
+  const handle = await open('package.json');
+  try {
+    const signal = new node.AbortController().signal;
+    expect(await readFile(handle, { encoding: 'utf8', signal })).toBe(
+      await nativeReadFile('package.json', 'utf8'),
+    );
+    const controller = new node.AbortController();
+    controller.abort();
+    await expect(
+      readFile(handle, { signal: controller.signal }),
+    ).rejects.toMatchObject({ name: 'AbortError', code: 'ABORT_ERR' });
+  } finally {
+    await handle.close();
+  }
 });

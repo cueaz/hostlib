@@ -5,259 +5,269 @@
  */
 
 import { readFileSync } from 'node:fs';
-import { dirname, relative } from 'node:path';
+import { createRequire } from 'node:module';
+import { dirname, join, posix, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type { Declaration, Node } from 'typescript/ast';
+import type { Node, Statement } from 'typescript/ast';
 import {
-  isExpressionWithTypeArguments,
+  isClassDeclaration,
+  isEnumDeclaration,
+  isExportAssignment,
+  isExportDeclaration,
+  isExternalModuleReference,
   isFunctionDeclaration,
+  isIdentifier,
+  isImportDeclaration,
+  isImportEqualsDeclaration,
+  isImportTypeNode,
   isInterfaceDeclaration,
+  isLiteralTypeNode,
+  isModuleBlock,
+  isModuleDeclaration,
+  isNamedExports,
+  isNamedImports,
+  isStringLiteral,
   isTypeAliasDeclaration,
-  isTypeQueryNode,
-  isTypeReferenceNode,
-  isUnionTypeNode,
-  isVariableDeclaration,
+  isVariableStatement,
 } from 'typescript/ast/is';
-import {
-  type API,
-  type Checker,
-  type Symbol as HostSymbol,
-  SymbolFlags,
-} from 'typescript/sync';
-import { options, validate } from './program.ts';
+import type { Program } from 'typescript/sync';
 
-const pkg = import.meta.resolve('@types/node/package.json');
-const metadata = JSON.parse(readFileSync(new URL(pkg), 'utf8'));
-const index = fileURLToPath(new URL(metadata.types, pkg));
-export const nodeVersion = metadata.version as string;
-const source = (node: Node) =>
-  relative(dirname(index), node.getSourceFile().fileName).replaceAll('\\', '/');
-const location = (node: Node) =>
-  `${source(node)}:${node.getSourceFile().getLineAndCharacterOfPosition(node.getStart()).line + 1}`;
-const resolve = (checker: Checker, symbol: HostSymbol) =>
-  symbol.flags & SymbolFlags.Alias ? checker.getAliasedSymbol(symbol) : symbol;
-
-const moduleSymbols = (checker: Checker, name: string) => {
-  const module = checker
-    .getAmbientModules()
-    .find((item) => item.name === JSON.stringify(name));
-  if (!module) throw new Error(`Missing native module ${name}`);
-  const symbols = new Map(
-    checker.getExportsOfModule(module).map((symbol) => [symbol.name, symbol]),
-  );
-  return (key: string) => {
-    const symbol = symbols.get(key);
-    if (!symbol) throw new Error(`Missing upstream export ${name}#${key}`);
-    return resolve(checker, symbol);
+const metadata = (path: string) => {
+  const { name, version, types } = JSON.parse(readFileSync(path, 'utf8'));
+  return {
+    root: dirname(path),
+    source: `${name}@${version}`,
+    index: join(dirname(path), types),
   };
 };
+const pkg = fileURLToPath(import.meta.resolve('@types/node/package.json'));
+export const node = metadata(pkg);
+export const undici = metadata(
+  createRequire(pkg).resolve('undici-types/package.json'),
+);
+export const scope = '_internal/scope';
+export const local = (base: string, file: string) =>
+  relative(base, file).replaceAll('\\', '/');
+const specifier = (key: string, target: string) => {
+  const path = posix.relative(posix.dirname(key), `${target}.cjs`);
+  return path.startsWith('.') ? path : `./${path}`;
+};
 
-const nodes = (symbol: HostSymbol) =>
-  symbol.declarations.map((handle) => {
-    const node = handle.resolve();
-    if (!node) throw new Error(`Missing declaration for ${symbol.name}`);
-    return node;
-  });
+const bindings = (n: Statement): string[] => {
+  if (isVariableStatement(n))
+    return n.declarationList.declarations.map((d) => d.name.getText());
+  if (isImportDeclaration(n)) {
+    const clause = n.importClause;
+    const imports = clause?.namedBindings;
+    return [
+      ...(clause?.name ? [clause.name.text] : []),
+      ...(imports
+        ? isNamedImports(imports)
+          ? imports.elements.map((e) => e.name.text)
+          : [imports.name.text]
+        : []),
+    ];
+  }
+  if (
+    isClassDeclaration(n) ||
+    isEnumDeclaration(n) ||
+    isFunctionDeclaration(n) ||
+    isModuleDeclaration(n) ||
+    isInterfaceDeclaration(n) ||
+    isTypeAliasDeclaration(n) ||
+    isImportEqualsDeclaration(n)
+  )
+    return n.name ? [n.name.text] : [];
+  return [];
+};
 
-type Root = { symbol: HostSymbol; value: boolean };
+const globalBlock = (n: Statement) =>
+  isModuleDeclaration(n) &&
+  isIdentifier(n.name) &&
+  n.name.text === 'global' &&
+  n.body &&
+  isModuleBlock(n.body)
+    ? n.body
+    : undefined;
 
-// Follow actual type references, including aliases and merged declarations.
-// The selected roots are policy. No signature, overload or encoding list is
-// maintained here. Private helpers remain local to the generated module.
-const render = (
-  checker: Checker,
-  roots: Root[],
-  external = new Map<number, string>(),
-) => {
-  const seen = new Map<string, number>();
-  const imports = new Set<string>();
-  const pending = new Set(roots.map((root) => root.symbol));
-  const chunks: string[] = [];
-  const origins: Record<string, string[]> = Object.create(null);
-  const values = new Set(
-    roots.filter((root) => root.value).map((root) => root.symbol.id),
-  );
-  const emit = (node: Declaration) => {
-    const edits: { start: number; end: number; value: string }[] = [];
-    const refs: Node[] = [];
-    const visit = (part: Node): void => {
-      if (isTypeReferenceNode(part)) refs.push(part.typeName);
-      if (isExpressionWithTypeArguments(part)) refs.push(part.expression);
-      if (isTypeQueryNode(part)) refs.push(part.exprName);
-      part.forEachChild(visit);
-    };
-    visit(node);
-    const symbols = checker.getSymbolAtLocation(refs);
-    for (const [i, ref] of refs.entries()) {
-      const raw = symbols[i];
-      if (!raw)
-        throw new Error(`Unresolved ${ref.getText()} at ${location(node)}`);
-      const symbol = resolve(checker, raw);
-      if (symbol.flags & SymbolFlags.TypeParameter) continue;
-      const definition = nodes(symbol)[0];
-      if (!definition || source(definition).startsWith('../')) continue;
-      const name = symbol.name;
-      const shared = external.get(symbol.id);
-      if (shared) imports.add(shared);
-      else if (
-        (name === 'FileHandle' &&
-          source(node) === 'fs/promises.d.ts' &&
-          isFunctionDeclaration(node) &&
-          node.name?.text === 'readFile') ||
-        (name === 'AbortSignal' &&
-          source(node) === 'events.d.ts' &&
-          isInterfaceDeclaration(node) &&
-          node.name.text === 'Abortable')
-      ) {
-        // Only narrow known input unions. A changed upstream shape must be
-        // reviewed before we can safely drop either alternative.
-        const union = ref.parent?.parent;
-        const file = name === 'FileHandle';
-        const expected = file
-          ? 'PathLike | FileHandle'
-          : 'AbortSignal | undefined';
-        if (!union || !isUnionTypeNode(union) || union.getText() !== expected)
-          throw new Error(`Unsupported input union at ${location(node)}`);
-        edits.push({
-          start: union.getStart(),
-          end: union.end,
-          value: union.types[file ? 0 : 1]!.getText(),
-        });
-        continue;
-      } else pending.add(symbol);
-      if (name !== ref.getText())
-        edits.push({ start: ref.getStart(), end: ref.end, value: name });
+// Keep each file's lexical environment. Only module blocks with the same
+// canonical specifier share a scope, including declarations split across files.
+export const collectNode = (program: Program) => {
+  const units = new Map<string, Statement[]>();
+  const globals = new Set<string>();
+  const add = (key: string, statements: readonly Statement[]) => {
+    const list = units.get(key) ?? [];
+    for (const statement of statements) {
+      list.push(statement);
+      const declarations =
+        key === scope ? [statement] : globalBlock(statement)?.statements;
+      for (const declaration of declarations ?? [])
+        for (const name of bindings(declaration)) globals.add(name);
     }
-    const start = node.getStart();
-    let text = node.getText();
-    for (const edit of edits.sort((a, b) => b.start - a.start))
+    units.set(key, list);
+  };
+  for (const file of program.getSourceFileNames()) {
+    const source = program.getSourceFile(file)!;
+    if (program.isSourceFileDefaultLibrary(source)) continue;
+    const path = local(node.root, file).replace(/\.d\.ts$/, '');
+    if (!local(undici.root, file).startsWith('../')) {
+      add(
+        `_internal/undici/${local(undici.root, file).replace(/\.d\.ts$/, '')}`,
+        source.statements,
+      );
+      continue;
+    }
+    if (path.startsWith('../'))
+      throw new Error(`Unmapped Node dependency: ${file}`);
+    for (const statement of source.statements) {
+      if (isModuleDeclaration(statement) && isStringLiteral(statement.name)) {
+        const id = statement.name.text;
+        if (!id.startsWith('node:')) continue;
+        if (
+          !/^node:[a-z0-9_-]+(?:\/[a-z0-9_-]+)*$/i.test(id) ||
+          id === 'node:globals' ||
+          id.startsWith('node:_internal/')
+        )
+          throw new Error(`Unsafe or reserved module path: ${id}`);
+        if (!statement.body || !isModuleBlock(statement.body))
+          throw new Error(`Missing module body: ${id}`);
+        add(id.slice(5), statement.body.statements);
+      } else add(path === 'globals' ? scope : `_internal/${path}`, [statement]);
+    }
+  }
+  return { units, globals };
+};
+
+type Context = ReturnType<typeof collectNode>;
+
+const moduleString = (n: Node) => {
+  const parent = n.parent;
+  return (
+    parent &&
+    (isImportDeclaration(parent) ||
+      isExportDeclaration(parent) ||
+      isExternalModuleReference(parent) ||
+      (isLiteralTypeNode(parent) &&
+        parent.parent &&
+        isImportTypeNode(parent.parent)))
+  );
+};
+
+// Rewrite only module specifiers. Identical strings in overloads, property
+// names, comments and process.getBuiltinModule's lookup table stay intact.
+export const renderNode = (
+  { units, globals }: Context,
+  key: string,
+  exported: Set<string>,
+) => {
+  const statements = units.get(key)!;
+  const locals = new Set(statements.flatMap(bindings));
+  const assigned = statements.some(isExportAssignment);
+  const named = new Set<string>();
+  for (const n of statements)
+    if (
+      isExportDeclaration(n) &&
+      !n.moduleSpecifier &&
+      n.exportClause &&
+      isNamedExports(n.exportClause)
+    )
+      for (const e of n.exportClause.elements) named.add(e.name.text);
+  const refs = new Set<string>();
+  const lines: string[] = [];
+  const target = specifier(key, scope);
+  for (const statement of statements) {
+    const edits: { start: number; end: number; value: string }[] = [];
+    const visit = (n: Node): void => {
+      if (isIdentifier(n)) refs.add(n.text);
+      if (isStringLiteral(n) && moduleString(n)) {
+        const name = n.text;
+        const dest =
+          name === 'undici-types'
+            ? '_internal/undici/index'
+            : name.startsWith('.')
+              ? posix.join(posix.dirname(key), name.replace(/\.js$/, ''))
+              : name.replace(/^node:/, '');
+        if (!units.has(dest))
+          throw new Error(`Unmapped dependency ${key} -> ${name}`);
+        edits.push({
+          start: n.getStart(),
+          end: n.end,
+          value: JSON.stringify(specifier(key, dest)),
+        });
+      }
+      n.forEachChild(visit);
+    };
+    visit(statement);
+    const start = statement.getStart();
+    let text = statement.getText();
+    for (const edit of edits.reverse())
       text =
         text.slice(0, edit.start - start) +
         edit.value +
         text.slice(edit.end - start);
-    const indent = node
-      .getSourceFile()
-      .getLineAndCharacterOfPosition(start).character;
-    const trivia = node
-      .getFullText()
-      .slice(0, start - node.getFullStart())
-      .trim();
-    const restricted =
-      isFunctionDeclaration(node) && node.name?.text === 'readFile';
-    const doc = restricted
-      ? '/** Reads a path, Buffer or file URL. Open handles and abort signals are excluded. */\n'
-      : trivia.startsWith('/**')
-        ? `${trivia}\n`
-        : '';
-    const prefix = isVariableDeclaration(node)
-      ? 'declare const '
-      : isFunctionDeclaration(node)
-        ? 'declare '
-        : '';
-    return (
-      doc +
-      prefix +
-      text.replace(/^export /, '') +
-      (isVariableDeclaration(node) ? ';' : '')
-    ).replaceAll(`\n${' '.repeat(indent)}`, '\n');
-  };
-  for (const symbol of pending) {
-    const name = symbol.name;
-    if (seen.has(name))
-      throw new Error(`Conflicting upstream declarations for ${name}`);
-    seen.set(name, symbol.id);
-    const declarations = nodes(symbol).filter(
-      (node) => !isVariableDeclaration(node) || values.has(symbol.id),
-    );
-    if (!declarations.length) throw new Error(`Empty declaration for ${name}`);
-    origins[name] = declarations.map(location);
-    for (const node of declarations) {
+    if (globalBlock(statement)) {
+      text = text.replace(
+        /^(declare\s+)?global\b/,
+        `declare module "${target}"`,
+      );
+    } else {
       if (
-        !isFunctionDeclaration(node) &&
-        !isVariableDeclaration(node) &&
-        !isInterfaceDeclaration(node) &&
-        !isTypeAliasDeclaration(node)
+        (isClassDeclaration(statement) ||
+          isFunctionDeclaration(statement) ||
+          isVariableStatement(statement) ||
+          isModuleDeclaration(statement) ||
+          isEnumDeclaration(statement)) &&
+        !/^(export|declare)\b/.test(text)
       )
-        throw new Error(`Unsupported declaration at ${location(node)}`);
-      chunks.push(emit(node));
+        text = `declare ${text}`;
+      if (
+        !assigned &&
+        !isImportDeclaration(statement) &&
+        !isImportEqualsDeclaration(statement) &&
+        !text.startsWith('export ') &&
+        bindings(statement).some(
+          (name) => exported.has(name) && !named.has(name),
+        )
+      )
+        text = `export ${text}`;
     }
+    const doc = statement
+      .getFullText()
+      .slice(0, start - statement.getFullStart())
+      .trim();
+    if (doc.startsWith('/**')) lines.push(doc);
+    lines.push(text);
   }
-  const names = (value: boolean) =>
-    roots
-      .filter((root) => root.value === value)
-      .map((root) => root.symbol.name)
-      .sort();
-  const header = imports.size
-    ? [`import type { ${[...imports].sort().join(', ')} } from '../buffer.js';`]
-    : [];
-  const text = [
-    ...header,
-    ...chunks,
-    `export { ${names(true).join(', ')} };`,
-    ...(names(false).length
-      ? [`export type { ${names(false).join(', ')} };`]
-      : []),
-  ].join('\n\n');
-  return { text, origins };
-};
-
-export const nodeSources = (api: API) => {
-  using program = api.createProgram([index], { ...options, lib: ['esnext'] });
-  validate(program);
-  const checker = program.getProject().checker;
-  const buffer = moduleSymbols(checker, 'node:buffer');
-  const fs = moduleSymbols(checker, 'node:fs/promises');
-  const global = (name: string) => {
-    const symbol = checker.resolveName(
-      name,
-      SymbolFlags.Type | SymbolFlags.Value | SymbolFlags.Namespace,
+  const prelude: string[] = [];
+  if (key === scope) {
+    prelude.push(
+      '/// <reference lib="esnext.float16" />',
+      '/// <reference lib="esnext.disposable" />',
     );
-    if (!symbol) throw new Error(`Missing global ${name}`);
-    return symbol;
-  };
-  const roots = [
-    ...[
-      'Buffer',
-      'isAscii',
-      'isUtf8',
-      'transcode',
-      'constants',
-      'kMaxLength',
-      'kStringMaxLength',
-    ].map((name) => ({ symbol: buffer(name), value: true })),
-    ...[
-      'BufferView',
-      'NonSharedBuffer',
-      'AllowSharedBuffer',
-      'TranscodeEncoding',
-    ].map((name) => ({ symbol: buffer(name), value: false })),
-    { symbol: global('BufferEncoding'), value: false },
-  ];
-  if (global('Buffer').id !== buffer('Buffer').id)
-    throw new Error('Node Buffer alias changed');
-  const shared = new Map(roots.map(({ symbol }) => [symbol.id, symbol.name]));
-  const process = checker.getTypeOfSymbol(global('process'));
-  const members = ['cwd', 'version'].flatMap((name) => {
-    const property = checker.getPropertyOfType(process, name);
-    if (!property) throw new Error(`Missing process.${name}`);
-    return nodes(property);
-  });
-  return {
-    'node/buffer': render(checker, roots),
-    'node/fs/promises': render(
-      checker,
-      [{ symbol: fs('readFile'), value: true }],
-      shared,
-    ),
-    'node/globals': {
-      text: `export type { Buffer } from './buffer.js';
-export interface Globals {
-  readonly globalThis: Globals;
-  readonly Buffer: typeof import('./buffer.js').Buffer;
-  readonly process: { ${members.map((node) => node.getText()).join(' ')} };
-}
-export declare const globals: Globals;`,
-      origins: { 'Globals.process': members.map(location) },
-    },
-  };
+    for (const [id, group] of units)
+      if (group.some(globalBlock))
+        prelude.push(`import "${specifier(key, id)}";`);
+    // Resolve the intrinsic Error independently of any nested Node namespace.
+    prelude.push(
+      'export type Error = globalThis.Error;',
+      'declare const globalThis: typeof import("./scope.cjs") & { readonly globalThis: typeof globalThis };',
+    );
+  } else {
+    if (refs.has('globalThis'))
+      prelude.push(`import * as globalThis from "${target}";`);
+    const imports = [...globals]
+      .filter((name) => refs.has(name) && !locals.has(name))
+      .sort();
+    if (imports.length)
+      prelude.push(`import { ${imports.join(', ')} } from "${target}";`);
+  }
+  const source = key.startsWith('_internal/undici/')
+    ? undici.source
+    : node.source;
+  return [
+    ...prelude,
+    `// Adapted by hostlib from ${source}`,
+    ...lines,
+    '',
+  ].join('\n');
 };

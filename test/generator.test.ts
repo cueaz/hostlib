@@ -126,7 +126,7 @@ describe('validated emission', () => {
     const first = await build();
     expect(readdirSync(base)).not.toContain('stale');
     expect(readFileSync(join(base, 'fs/promises.js'), 'utf8')).toContain(
-      "export { readFile } from 'node:fs/promises'",
+      "export * from 'node:fs/promises'",
     );
     expect(await build()).toEqual(first);
   });
@@ -135,9 +135,9 @@ describe('validated emission', () => {
     using api = new API();
     const entries = projectNode(api);
     const fs = entries.find((entry) => entry.path === 'node/fs/promises')!;
-    fs.text = fs.text.replaceAll('NonSharedBuffer>', 'Uint8Array>');
+    fs.text = fs.text.replaceAll('PathLike | FileHandle', 'PathLike');
     await expect(emit(api, entries, ['node'], dir.path)).rejects.toThrow(
-      /Declaration drift in node\/fs\/promises#readFile/,
+      /Source declaration changed in node\/fs\/promises/,
     );
     expect(readdirSync(dir.path)).toEqual([]);
   });

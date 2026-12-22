@@ -5,7 +5,7 @@
  */
 
 import { deepStrictEqual } from 'node:assert';
-import { basename } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import type { Identifier, SourceFile } from 'typescript/ast';
 import {
   isClassDeclaration,
@@ -19,6 +19,7 @@ import {
 } from 'typescript/ast/is';
 import type { API, Checker, Symbol as CompilerSymbol } from 'typescript/sync';
 import { analyze, type Entry } from './graph.ts';
+import { bindingShape, nodeBindings } from './node-bindings.ts';
 import { options, validate } from './program.ts';
 
 // Compare within a single checker. TypeScript interns type objects within
@@ -95,29 +96,51 @@ export const verify = (
   using program = api.createProgram([probe], options);
   validate(program);
   const allowed = new Set([probe, ...published.values()]);
+  for (const entry of entries)
+    for (const file of entry.support?.keys() ?? [])
+      allowed.add(join(dirname(published.get(entry.path)!), file));
   for (const filename of program.getSourceFileNames()) {
     if (allowed.has(filename)) continue;
     if (
       !program.isSourceFileDefaultLibrary(program.getSourceFile(filename)!) ||
-      !/^lib\.(es\d+|esnext\.float16|decorators)[.]/.test(basename(filename))
+      !/^lib\.(es\d+|esnext\.(float16|disposable)|decorators)[.]/.test(
+        basename(filename),
+      )
     )
       throw new Error(`Unexpected declaration dependency: ${filename}`);
   }
   const checker = program.getProject().checker;
-  for (const { path, surface } of entries) {
+  if (checker.getAmbientModules().length)
+    throw new Error('Unexpected ambient modules in generated packages');
+  for (const { path, surface, bindingShape: expected } of entries) {
     const file = published.get(path)!;
     const symbol = checker.getSymbolOfSourceFile(file);
     if (!symbol) throw new Error(`Missing emitted module ${path}`);
-    const actual = checker
-      .getExportsOfModule(symbol)
-      .map((s) => s.name)
-      .sort();
+    const bindings = expected
+      ? nodeBindings(checker, symbol, program.getSourceFile(file)!.statements)
+      : checker.getExportsOfModule(symbol);
+    const actual = bindings.map((s) => s.name).sort();
+    if (expected)
+      deepStrictEqual(
+        bindingShape(checker, bindings),
+        expected,
+        `Binding drift in ${path}`,
+      );
     deepStrictEqual(
       actual,
       [...new Set([...surface.types, ...surface.exports])].sort(),
       path,
     );
   }
+  for (const entry of entries)
+    if (entry.path.startsWith('node/')) {
+      if (
+        program.getSourceFile(published.get(entry.path)!)!.text !==
+        entry.original
+      )
+        throw new Error(`Source declaration changed in ${entry.path}`);
+    }
+  entries = entries.filter((entry) => !entry.path.startsWith('node/'));
   // Bind the emitted modules together. Compare the original declaration
   // ranges only, excluding the generated Web facade and its header.
   const projected = analyze(

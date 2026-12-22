@@ -4,14 +4,28 @@
  * SPDX-License-Identifier: MIT
  */
 
-// Check the public subset against installed Node declarations, independently
-// of the source declarations used to build hostlib.
+// Compare each family in its own symbol space. Unique symbols in native
+// streams and private fields in classes intentionally have nominal identity.
 import { Buffer } from 'node:buffer';
-import { readFile } from 'node:fs/promises';
-import type * as buffer from '@hostlib/node/buffer';
-import type * as fs from '@hostlib/node/fs/promises';
-import type { Globals } from '@hostlib/node/globals';
+import { type FileHandle, open, readFile } from 'node:fs/promises';
+import * as buffer from '@hostlib/node/buffer';
+import * as fs from '@hostlib/node/fs/promises';
+import { globals } from '@hostlib/node/globals';
 
 Buffer satisfies typeof buffer.Buffer;
-readFile satisfies typeof fs.readFile;
-globalThis satisfies Globals;
+buffer.Buffer satisfies typeof Buffer;
+const native: FileHandle = await open('package.json');
+const isolated: fs.FileHandle = await fs.open('package.json');
+const signal = new AbortController().signal;
+const localSignal = new globals.AbortController().signal;
+const raw = await readFile(native, { signal });
+const local = await fs.readFile(isolated, { signal: localSignal });
+raw satisfies typeof local;
+local satisfies typeof raw;
+(await fs.readFile(isolated, { signal, encoding: 'utf8' })) satisfies string;
+(await readFile(native, {
+  signal: localSignal,
+  encoding: 'utf8',
+})) satisfies string;
+globals.process.version satisfies typeof process.version;
+process.cwd satisfies typeof globals.process.cwd;

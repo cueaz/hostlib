@@ -22,3 +22,15 @@ page.window.customField;
 page.document.defaultView?.consumerOnly;
 // @ts-expect-error A DOM consumer must not give the worker a document.
 worker.self.document;
+
+import { readFile } from '@hostlib/node/fs/promises';
+import { globals as node } from '@hostlib/node/globals';
+
+const controller = new node.AbortController();
+await readFile('package.json', { signal: controller.signal });
+// @ts-expect-error A consumer global must not enter Node's scope.
+node.global.consumerOnly;
+// @ts-expect-error DOM declarations cannot extend the Node environment.
+node.global.document;
+// @ts-expect-error Node module imports must stay explicit.
+process.cwd();

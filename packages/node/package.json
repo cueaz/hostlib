@@ -14,17 +14,14 @@
     "access": "public"
   },
   "exports": {
+    "./_internal/*": null,
     "./globals": {
       "types": "./dist/globals.d.ts",
       "default": "./dist/globals.js"
     },
-    "./buffer": {
-      "types": "./dist/buffer.d.ts",
-      "default": "./dist/buffer.js"
-    },
-    "./fs/promises": {
-      "types": "./dist/fs/promises.d.ts",
-      "default": "./dist/fs/promises.js"
+    "./*": {
+      "types": "./dist/*.d.cts",
+      "default": "./dist/*.js"
     }
   },
   "files": [

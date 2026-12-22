@@ -22,7 +22,7 @@ export const showStatus = (message: string) => {
 | Shared worker | `@hostlib/web/shared-worker` |
 | Service worker | `@hostlib/web/service-worker` |
 | Audio worklet | `@hostlib/web/audio-worklet` |
-| Node.js | `@hostlib/node/buffer`, `@hostlib/node/fs/promises`, `@hostlib/node/globals` |
+| Node.js | `@hostlib/node/<builtin>` or `@hostlib/node/globals` |
 | Cloudflare Workers | `@hostlib/workerd/globals`, `@hostlib/workerd/cloudflare/workers` |
 
 Each package ships separately as ESM with its own declarations. To use the
@@ -78,8 +78,10 @@ export const readText = (path: string) => readFile(path, 'utf8');
 export const readBytes = (path: string) => readFile(path);
 ```
 
-The encoding selects a string or a Buffer. The [Node package](packages/node/README.md)
-lists the supported APIs and input restrictions.
+The encoding selects a string or a Buffer. Replace the `node:` prefix of a
+built-in with `@hostlib/node/`, including nested paths such as
+`@hostlib/node/stream/promises`. See the [Node package](packages/node/README.md)
+for file handles, cancellation, and runtime compatibility.
 
 ## Serve a Cloudflare Worker
 

@@ -1,1 +1,2 @@
-export { Buffer, constants, isAscii, isUtf8, kMaxLength, kStringMaxLength, transcode } from 'node:buffer';
+export * from 'node:buffer';
+export { default } from 'node:buffer';

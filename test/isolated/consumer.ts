@@ -108,7 +108,50 @@ service.document;
 // @ts-expect-error A Cloudflare handler context is injected, not global.
 cf.ctx;
 
-// @ts-expect-error Unmodeled abort signals cannot be silently accepted.
+// @ts-expect-error The signal must implement the AbortSignal contract.
 await readFile('hello.txt', { signal: {} });
 // @ts-expect-error An arbitrary handle cannot substitute for a path.
 await readFile({ fd: 42 });
+
+import assert from '@hostlib/node/assert/strict';
+import { createHash } from '@hostlib/node/crypto';
+import { type FileHandle, open } from '@hostlib/node/fs/promises';
+import type { AbortSignal, NodeJS as NodeTypes } from '@hostlib/node/globals';
+import { createServer } from '@hostlib/node/http';
+import { join } from '@hostlib/node/path';
+import { cwd } from '@hostlib/node/process';
+import { Readable } from '@hostlib/node/stream';
+import { pipeline } from '@hostlib/node/stream/promises';
+import { setTimeout as delay } from '@hostlib/node/timers/promises';
+import { Worker } from '@hostlib/node/worker_threads';
+
+const file: FileHandle = await open(join(cwd(), 'package.json'));
+const controller = new node.AbortController();
+const signal: AbortSignal = controller.signal;
+(await readFile(file, { signal })).readUInt8(0);
+(await readFile(file, { encoding: 'utf8', signal })).toUpperCase();
+await file.close();
+await delay(1, 'ready', { signal });
+const source: NodeTypes.ReadableStream = Readable.from(['hello']);
+await pipeline(source, createHash('sha256'), { signal });
+createServer((request, response) => response.end(request.url));
+new Worker('worker.js').postMessage(node.process.arch);
+assert.equal(
+  (await node.fetch('https://example.test', { signal })).status,
+  200,
+);
+node.global.globalThis.process.memoryUsage().heapUsed.toFixed();
+node.process.getBuiltinModule('node:fs/promises').open satisfies typeof open;
+// @ts-expect-error CommonJS wrapper parameters are not properties of globalThis.
+node.require;
+// @ts-expect-error No ambient Node namespace.
+export type LeakedNode = NodeJS.Process;
+// @ts-expect-error No global AbortController.
+new AbortController();
+// @ts-expect-error No ambient built-ins from transitive dependencies.
+await import('node:stream');
+// @ts-expect-error Internal declaration modules are private.
+await import('@hostlib/node/_internal/scope');
+
+// @ts-expect-error The globals facade only exports a named runtime binding.
+(await import('@hostlib/node/globals')).default;

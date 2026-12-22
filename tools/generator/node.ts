@@ -4,47 +4,200 @@
  * SPDX-License-Identifier: MIT
  */
 
-import { mkdirSync, mkdtempDisposableSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { API } from 'typescript/sync';
-import { analyze, type Entry } from './graph.ts';
-import { nodeSources, nodeVersion } from './node-source.ts';
+import type { Identifier, Node } from 'typescript/ast';
+import { isIdentifier } from 'typescript/ast/is';
+import {
+  type API,
+  type Symbol as HostSymbol,
+  SymbolFlags,
+} from 'typescript/sync';
+import type { Entry, Surface } from './graph.ts';
+import { bindingShape, nodeBindings, resolveSymbol } from './node-bindings.ts';
+import {
+  collectNode,
+  local,
+  node,
+  renderNode,
+  scope,
+  undici,
+} from './node-source.ts';
 import { options, validate } from './program.ts';
 
+// The CommonJS loader supplies these as function parameters. They are not
+// properties of globalThis in an ES module.
+const commonJS = new Set([
+  'exports',
+  'require',
+  'module',
+  '__filename',
+  '__dirname',
+]);
+const newSurface = (): Surface => ({
+  source: node.source,
+  types: [],
+  exports: [],
+  aliases: Object.create(null),
+  globalTargets: Object.create(null),
+  declarations: Object.create(null),
+  origins: Object.create(null),
+});
+
 export const projectNode = (api: API): Entry[] => {
-  using dir = mkdtempDisposableSync(join(tmpdir(), 'hostlib-node-'));
-  mkdirSync(join(dir.path, 'fs'));
-  writeFileSync(join(dir.path, 'package.json'), '{"type":"module"}');
-  const source = `@types/node@${nodeVersion}`;
-  const entries = Object.entries(nodeSources(api)).map(([path, entry]) => {
-    const filename = join(dir.path, `${path.slice('node/'.length)}.d.ts`);
-    writeFileSync(
-      filename,
-      `/// <reference lib="esnext.float16" />\n// Adapted by hostlib from ${source}. See node-LICENSE.txt.\n${entry.text}\n`,
-    );
-    return { path, filename, source, origins: entry.origins };
-  });
-  using program = api.createProgram(
-    entries.map((entry) => entry.filename),
-    options,
-  );
+  using program = api.createProgram([node.index], options);
   validate(program);
-  const inputs = entries.map(({ path, filename, source, origins }) => {
-    const file = program.getSourceFile(filename);
-    if (!file) throw new Error(`Missing input: ${source}`);
-    return { path, source, file, ambient: false, origins };
-  });
-  const surfaces = analyze(program.getProject().checker, inputs);
-  return inputs.map(({ path, file, origins }) => {
-    const surface = surfaces.get(path)!;
-    surface.origins = origins;
-    return {
-      path,
+  const checker = program.getProject().checker;
+  const input = collectNode(program);
+  const modules = new Map<string, readonly HostSymbol[]>();
+  const bare: string[] = [];
+  for (const symbol of checker.getAmbientModules()) {
+    const name = JSON.parse(symbol.name) as string;
+    if (name.startsWith('node:'))
+      modules.set(
+        name.slice(5),
+        nodeBindings(checker, symbol, input.units.get(name.slice(5))!),
+      );
+    else bare.push(name);
+  }
+  for (const name of bare)
+    if (!modules.has(name)) throw new Error(`Missing node: alias for ${name}`);
+  const support = new Map<string, string>();
+  for (const key of input.units.keys()) {
+    if (modules.has(key)) continue;
+    if (!key.startsWith('_internal/'))
+      throw new Error(`Unindexed module: ${key}`);
+    support.set(
+      `${key}.d.cts`,
+      renderNode(input, key, key === scope ? input.globals : new Set()),
+    );
+  }
+  support.set(
+    'undici-LICENSE.txt',
+    readFileSync(join(undici.root, 'LICENSE'), 'utf8'),
+  );
+  const license = readFileSync(node.index, 'utf8').match(
+    /^\/\*\*[\s\S]*?\*\//,
+  )?.[0];
+  if (!license) throw new Error('Missing Node documentation license');
+  support.set('node-docs-LICENSE.txt', `${license}\n`);
+
+  const entries: Entry[] = [];
+  const ids = new Map<number, string>();
+  const roots: { symbol: HostSymbol; surface: Surface; name: string }[] = [];
+  const resolve = (symbol: HostSymbol) => resolveSymbol(checker, symbol);
+  const record = (surface: Surface, key: string, binding: HostSymbol) => {
+    const symbol = resolve(binding);
+    const name = binding.name;
+    const id = `node/${key}#${name}`;
+    const alias = ids.get(symbol.id);
+    if (alias) surface.aliases[name] = alias;
+    else {
+      ids.set(symbol.id, id);
+      roots.push({ symbol, surface, name });
+    }
+    if (symbol.flags & (SymbolFlags.Type | SymbolFlags.Namespace))
+      surface.types.push(name);
+    if (symbol.flags & SymbolFlags.Value) surface.exports.push(name);
+  };
+  for (const key of [...modules.keys()].sort()) {
+    const bindings = modules.get(key)!;
+    const surface = newSurface();
+    for (const symbol of bindings) record(surface, key, symbol);
+    surface.exports.sort();
+    surface.types.sort();
+    const text = renderNode(input, key, new Set(bindings.map((s) => s.name)));
+    entries.push({
+      path: `node/${key}`,
+      native: `node:${key}`,
+      bindingShape: bindingShape(checker, bindings),
       surface,
-      text: file.text,
-      original: file.text,
-      ...(surface.globals ? {} : { native: path.replace('node/', 'node:') }),
-    };
+      text,
+      original: text,
+    });
+  }
+
+  const globals = newSurface();
+  for (const name of [...input.globals].sort()) {
+    const symbol = checker.resolveName(
+      name,
+      SymbolFlags.Type | SymbolFlags.Namespace | SymbolFlags.Value,
+    );
+    if (!symbol) throw new Error(`Missing global ${name}`);
+    record(globals, 'globals', symbol);
+  }
+  globals.globals = globals.exports.filter((name) => !commonJS.has(name));
+  for (const name of globals.globals) {
+    const alias = globals.aliases[name];
+    if (alias) globals.globalTargets[name] = alias;
+  }
+  const loader = globals.exports.filter((name) => commonJS.has(name));
+  globals.exports = ['globals'];
+  const facade = `// Adapted by hostlib from ${node.source}
+import type * as Scope from './_internal/scope.cjs';
+export type { ${globals.types.join(', ')} } from './_internal/scope.cjs';
+export type CommonJS = Pick<typeof Scope, ${loader.map((n) => JSON.stringify(n)).join(' | ')}>;
+export type Globals = Omit<typeof Scope, keyof CommonJS | "global" | "default"> & {
+  readonly globalThis: Globals;
+  readonly global: Globals;
+};
+export declare const globals: Globals;
+`;
+  globals.types.push('CommonJS', 'Globals');
+  globals.types.sort();
+  entries.push({
+    path: 'node/globals',
+    surface: globals,
+    text: facade,
+    original: facade,
+    support,
   });
+  // Index original symbols before disposing the compiler snapshot. Collect
+  // every merged declaration and overload, never serialized compiler IDs.
+  const refs: Identifier[] = [];
+  const owners: Set<string>[] = [];
+  const flush = () => {
+    if (!refs.length) return;
+    checker.getSymbolAtLocation(refs).forEach((symbol, i) => {
+      const id = symbol && ids.get(resolve(symbol).id);
+      if (id) owners[i]!.add(id);
+    });
+    refs.length = owners.length = 0;
+  };
+  const pending: { edges: Set<string>; dependencies: string[]; id: string }[] =
+    [];
+  for (const { symbol, surface, name } of roots) {
+    const edges = new Set<string>();
+    const dependencies: string[] = [];
+    const lines: number[] = [];
+    const origins: string[] = [];
+    surface.declarations[name] = { lines, dependencies };
+    surface.origins![name] = origins;
+    pending.push({ edges, dependencies, id: ids.get(symbol.id)! });
+    const visit = (n: Node): void => {
+      if (isIdentifier(n)) {
+        refs.push(n);
+        owners.push(edges);
+        if (refs.length === 2048) flush();
+      }
+      n.forEachChild(visit);
+    };
+    for (const handle of symbol.declarations) {
+      const declaration = handle.resolve();
+      if (!declaration) throw new Error(`Missing declaration for ${name}`);
+      const file = declaration.getSourceFile();
+      if (program.isSourceFileDefaultLibrary(file)) continue;
+      const line =
+        file.getLineAndCharacterOfPosition(declaration.getStart()).line + 1;
+      lines.push(line);
+      origins.push(`${local(node.root, file.fileName)}:${line}`);
+      visit(declaration);
+    }
+  }
+  flush();
+  for (const { edges, dependencies, id } of pending) {
+    edges.delete(id);
+    dependencies.push(...[...edges].sort());
+  }
+  return entries;
 };
