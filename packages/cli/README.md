@@ -1,16 +1,65 @@
 # @hostlib/cli
 
-Find a platform API before choosing an import. Run the installed binary with
-Node.js 24.11 or newer.
+**Find which environments declare an API, compare their globals, and trace a type back to its source.**
+
+## Why use it?
+
+Moving code from a dedicated worker to a service worker changes which
+globals you can use. The CLI lets you check those differences before
+editing imports or changing your TypeScript configuration. It reads a
+bundled index, so you can inspect all profiles without installing the
+individual runtime packages.
+
+## Install
+
+Use Node.js 24.11 or newer. Install the CLI as a development dependency.
 
 ```sh
-hostlib list
-hostlib find Request
-hostlib explain node/fs/promises readFile
-hostlib diff web/dedicated-worker web/service-worker
+npm install --save-dev @hostlib/cli
 ```
 
-Use `explain` to trace a name to its declarations and dependencies.
-The diff compares global names only. Two environments can expose the same
-name with different signatures or behavior. The CLI reads the manifest
-bundled with its release, so use the same revision as your host packages.
+## Usage
+
+### Find the right import
+
+```sh
+npx hostlib find clients
+```
+
+```text
+@hostlib/web/service-worker  globals.clients
+```
+
+The first column gives the import path. The second tells you to access
+`clients` through the module's `globals` object. Other results can identify
+a named value export or a type.
+
+### Compare worker environments
+
+```sh
+npx hostlib diff web/dedicated-worker web/service-worker
+```
+
+Lines starting with `-` show globals unique to the first profile. Lines
+starting with `+` show globals unique to the second. The comparison checks
+names only. Two APIs with the same name can have different signatures.
+
+### Trace a declaration
+
+```sh
+npx hostlib explain node/fs/promises readFile
+```
+
+The output lists the source package, declaration locations and direct
+dependencies, including `FileHandle`. It also counts the declarations
+reachable through those dependencies.
+
+### List profiles and sources
+
+```sh
+npx hostlib list
+```
+
+Use the profile names printed by `list` as arguments to `diff` and
+`explain`. The index describes the CLI release. It does not inspect your
+installed packages or detect runtime features in your deployment.

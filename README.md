@@ -57,20 +57,19 @@ choose. It cannot infer where you will deploy a file.
 
 ## Getting started
 
-The packages are currently available from this checkout. To try the example
-above, pack `@hostlib/web` from the repository root with Node.js 24.19 and
-pnpm 12.30.1.
+Install only the packages you need. The page and worker example above
+uses `@hostlib/web` alone.
 
-```sh
-pnpm install --frozen-lockfile --ignore-scripts
-pnpm --filter @hostlib/web pack --pack-destination /tmp
-```
+| Package | Use it to | Install |
+| --- | --- | --- |
+| [@hostlib/web](packages/web/README.md) | Type browser pages, workers, and audio worklets | `npm install @hostlib/web` |
+| [@hostlib/node](packages/node/README.md) | Use Node.js built-ins and globals in server modules | `npm install @hostlib/node` |
+| [@hostlib/workerd](packages/workerd/README.md) | Write Cloudflare Workers with typed bindings | `npm install @hostlib/workerd` |
+| [@hostlib/cli](packages/cli/README.md) | Find APIs and compare environments from the terminal | `npm install -D @hostlib/cli` |
 
-Install the tarball in your application.
+The libraries ship as ESM with TypeScript declarations. The CLI is optional.
 
-```sh
-npm install /tmp/hostlib-web-0.0.0.tgz
-```
+### Configure TypeScript
 
 For an ESM project, start with ECMAScript globals only. Keep your existing
 module settings if your bundler already resolves package exports.

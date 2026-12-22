@@ -1,13 +1,65 @@
 # @hostlib/node
 
-Import Node.js built-ins by replacing `node:` with `@hostlib/node/`.
-Use `@hostlib/node/globals` for the Node global object and global types.
+**Import Node.js built-ins and global types without introducing Node globals into every TypeScript file.**
+
+## Why use it?
+
+A server adapter needs `readFile`. A parser shared with the browser only
+needs the file contents. Loading ambient Node types for the adapter can also
+make `process` and `Buffer` available to the parser at compile time.
+With `@hostlib/node`, the adapter can import everything it needs while
+the parser keeps a plain `string` or `Uint8Array` interface.
+
+## Install
+
+```sh
+npm install @hostlib/node
+```
+
+Use ESM with NodeNext or a bundler that understands package exports. The
+package includes its declarations. Set `"types": []` in your TypeScript
+compiler options to opt out of automatically loading ambient type packages.
+Existing references to ambient Node types still apply.
+
+## Usage
+
+### Import a built-in
+
+Replace the `node:` prefix with `@hostlib/node/`. Nested paths follow the
+same rule. Passing an encoding to `readFile` gives you text. Omit it to
+receive a Buffer.
+
+```ts
+import { readFile } from '@hostlib/node/fs/promises';
+import { join } from '@hostlib/node/path';
+
+export const readConfig = (directory: string) =>
+  readFile(join(directory, 'config.json'), 'utf8');
+```
+
+### Access globals and their types
+
+```ts
+import { Buffer } from '@hostlib/node/buffer';
+import { globals as node, type NodeJS } from '@hostlib/node/globals';
+
+const env: NodeJS.ProcessEnv = node.process.env;
+export const region = env.REGION ?? 'local';
+export const bytes = Buffer.from(region);
+```
+
+`node` is the current `globalThis`. The imported `Buffer` is the same
+constructor as `node.Buffer`. CommonJS wrapper parameters such as `require`
+and `__dirname` are described by the `CommonJS` type for callers that inject
+them. They are absent from the ESM global object.
+
+### Cancel a read on an open file
 
 ```ts
 import { open, readFile } from '@hostlib/node/fs/promises';
-import { globals, type AbortSignal } from '@hostlib/node/globals';
+import { globals as node, type AbortSignal } from '@hostlib/node/globals';
 
-export const readText = async (path: string, signal?: AbortSignal) => {
+export const readText = async (path: string, signal: AbortSignal) => {
   const handle = await open(path, 'r');
   try {
     return await readFile(handle, { encoding: 'utf8', signal });
@@ -16,40 +68,15 @@ export const readText = async (path: string, signal?: AbortSignal) => {
   }
 };
 
-const controller = new globals.AbortController();
-const text = await readText('package.json', controller.signal);
+const text = await readText('package.json', node.AbortSignal.timeout(5000));
 ```
 
-## Using built-ins
+## Compatibility
 
-The same rule works for nested entry points, default exports and types.
+Each built-in entry re-exports the native module. The available paths follow
+the `node:` declarations in the package's version of `@types/node`. Check
+your Node version, platform and flags before using experimental APIs.
 
-```ts
-import assert from '@hostlib/node/assert/strict';
-import { Buffer } from '@hostlib/node/buffer';
-import { globals, type NodeJS } from '@hostlib/node/globals';
-import { basename } from '@hostlib/node/path';
-
-const env: NodeJS.ProcessEnv = globals.process.env;
-assert.equal(Buffer, globals.Buffer);
-export const directory = basename(env.HOME ?? globals.process.cwd());
-```
-
-The package covers the `node:` modules declared by its pinned
-`@types/node` release. Each JavaScript entry re-exports the native module.
-Availability depends on your Node version, build, platform and flags.
-Importing an unavailable built-in raises the native error.
-
-## TypeScript
-
-Use NodeNext or a bundler that understands package exports. Set
-`"types": []` to opt out of automatic ambient type packages.
-Use `"lib": ["ES2024"]` if your project also needs to exclude browser globals.
-
-Import related types and values from the same package. A native stream or
-file handle typed by a separate copy of `@types/node` can carry a different
-unique symbol even when the JavaScript objects are identical.
-
-`globals` refers to the current realm. CommonJS wrapper parameters such as
-`require` and `__dirname` are available as the `CommonJS` type for injected
-bindings. They are absent from the ESM global object.
+Keep related types and values together. File handles and streams typed by
+a separate copy of `@types/node` can carry different unique symbols even
+when their runtime objects are identical.
