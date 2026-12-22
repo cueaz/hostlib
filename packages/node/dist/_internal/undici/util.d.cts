@@ -1,5 +1,10 @@
+/**
+ * @license
+ * Copyright 2026-present cueaz
+ * SPDX-License-Identifier: MIT
+ */
+// Adapted by hostlib from undici-types@8.9.0. See the accompanying upstream license.
 import { Buffer } from "../scope.cjs";
-// Adapted by hostlib from undici-types@8.9.0
 export namespace util {
   /**
    * Retrieves a header name and returns its lowercase value.

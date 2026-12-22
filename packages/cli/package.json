@@ -1,6 +1,6 @@
 {
   "name": "@hostlib/cli",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Inspect hostlib API surfaces",
   "license": "MIT",
   "author": "cueaz",
@@ -18,7 +18,8 @@
   },
   "files": [
     "bin.js",
-    "dist/manifest.json"
+    "dist/manifest.json",
+    "dist/versions.json"
   ],
   "engines": {
     "node": ">=24.11.0"

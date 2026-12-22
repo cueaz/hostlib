@@ -1,4 +1,9 @@
-// Adapted by hostlib from undici-types@8.9.0
+/**
+ * @license
+ * Copyright 2026-present cueaz
+ * SPDX-License-Identifier: MIT
+ */
+// Adapted by hostlib from undici-types@8.9.0. See the accompanying upstream license.
 import Client from "./client.cjs"
 import TPoolStats from "./pool-stats.cjs"
 import { URL } from "../../url.cjs"

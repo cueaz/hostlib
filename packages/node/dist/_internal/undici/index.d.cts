@@ -1,5 +1,10 @@
+/**
+ * @license
+ * Copyright 2026-present cueaz
+ * SPDX-License-Identifier: MIT
+ */
+// Adapted by hostlib from undici-types@8.9.0. See the accompanying upstream license.
 import { FormData, Headers, Request, Response, fetch } from "../scope.cjs";
-// Adapted by hostlib from undici-types@8.9.0
 import Dispatcher from "./dispatcher.cjs"
 import { setGlobalDispatcher, getGlobalDispatcher } from "./global-dispatcher.cjs"
 import { setGlobalOrigin, getGlobalOrigin } from "./global-origin.cjs"

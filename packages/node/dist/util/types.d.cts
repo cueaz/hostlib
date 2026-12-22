@@ -1,5 +1,10 @@
+/**
+ * @license
+ * Copyright 2026-present cueaz
+ * SPDX-License-Identifier: MIT
+ */
+// Adapted by hostlib from @types/node@26.6.11. See the accompanying upstream license.
 import { CryptoKey, NodeJS } from "../_internal/scope.cjs";
-// Adapted by hostlib from @types/node@26.6.11
 import { KeyObject, webcrypto } from "../crypto.cjs";
 /**
      * Returns `true` if the value is a built-in [`ArrayBuffer`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/ArrayBuffer) or

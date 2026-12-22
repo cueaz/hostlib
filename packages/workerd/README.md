@@ -16,6 +16,7 @@ npm install @hostlib/workerd
 ```
 
 Use an ESM Worker and a TypeScript resolver that supports package exports.
+Use `"lib": ["ES2024"]` and `"types": []` to start with ECMAScript globals only.
 The examples assume a text binding named `GREETING`. Configure it in your
 Worker deployment. Declaring the TypeScript type alone does not provision it.
 
@@ -56,14 +57,31 @@ export default class Greeting extends WorkerEntrypoint<{ GREETING: string }> {
 }
 ```
 
+### Connect to a TCP service
+
+Replace the native `cloudflare:` prefix with `@hostlib/workerd/cloudflare/`.
+
+```ts
+import { connect } from '@hostlib/workerd/cloudflare/sockets';
+
+export const openSocket = (hostname: string, port: number) =>
+  connect({ hostname, port });
+```
+
 ## Runtime support
 
-- `@hostlib/workerd/globals` exposes the current global object and types
-  such as `ExportedHandler`, `Request`, and `ExecutionContext`.
-- `@hostlib/workerd/cloudflare/workers` re-exports supported values from
-  `cloudflare:workers`. It requires a runtime that provides that module.
+The standard profile targets compatibility date `2026-12-17` with no extra
+flags. Check your deployment's date, flags and bindings before relying on an
+API. The native module paths cover `workers`, `durable-objects`, `email`,
+`node`, `pipelines`, `sockets` and `workflows`. Value imports require the
+corresponding runtime module. For example, local workerd can fail to load
+`cloudflare:email`. Use `import type` when you only need the declaration.
 
-Other Cloudflare modules, including `cloudflare:sockets`, have no package
-subpath in this release. The declarations target one compatibility date
-with no extra flags. Check your deployment's date and flags, and supply
-your own binding types. Use `import type` when only a type is needed.
+For Pages assets, import the `AssetModule` type from `@hostlib/workerd/assets`
+to describe a module supplied by your bundler. Your project controls asset
+resolution. This package does not register a global `assets:*` wildcard.
+
+## Versions
+
+The package follows its own release cycle. See `dist/versions.json` in the
+installed package for the exact inputs used to generate its declarations.

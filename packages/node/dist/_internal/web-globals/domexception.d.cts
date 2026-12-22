@@ -1,6 +1,11 @@
+/**
+ * @license
+ * Copyright 2026-present cueaz
+ * SPDX-License-Identifier: MIT
+ */
+// Adapted by hostlib from @types/node@26.6.11. See the accompanying upstream license.
 import * as globalThis from "../scope.cjs";
 import { QuotaExceededError, QuotaExceededErrorOptions } from "../scope.cjs";
-// Adapted by hostlib from @types/node@26.6.11
 export {};
 type _DOMException = typeof globalThis extends { onmessage: any } ? {} : DOMException;
 interface DOMException extends Error {

@@ -83,6 +83,20 @@ for (const name of packages) {
   const pkg = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8'));
   for (const key of ['scripts', 'dependencies', 'devDependencies'])
     ok(!Object.hasOwn(pkg, key), `${name} leaked ${key}`);
+  deepStrictEqual(readFileSync(join(dir, 'LICENSE')), readFileSync('LICENSE'));
+  if (name !== 'cli') {
+    const versions = JSON.parse(
+      readFileSync(join(dir, 'dist/versions.json'), 'utf8'),
+    );
+    deepStrictEqual(versions.version, pkg.version);
+    const index = JSON.parse(
+      readFileSync(
+        join(cwd, 'node_modules/@hostlib/cli/dist/versions.json'),
+        'utf8',
+      ),
+    );
+    deepStrictEqual(index[pkg.name], versions);
+  }
   const expected = [
     'LICENSE',
     'README.md',
@@ -114,10 +128,7 @@ const installed = join(cwd, 'node_modules/@hostlib');
 const manifest = JSON.parse(
   readFileSync(join(installed, 'cli/dist/manifest.json'), 'utf8'),
 );
-verifyWorker(
-  join(installed, 'workerd/dist'),
-  manifest['workerd/cloudflare/workers'].exports,
-);
+verifyWorker(join(installed, 'workerd/dist'), manifest);
 
 const coverage = verifyNodePackage(cwd, Object.keys(manifest));
 const examples: string[] = [];
@@ -146,7 +157,9 @@ for (const profile of ['isolated', 'dom']) {
         '--target',
         'es2024',
         '--lib',
-        profile === 'dom' ? 'es2024,dom' : 'es2024',
+        profile === 'dom'
+          ? 'es2025,esnext.disposable,dom'
+          : 'es2025,esnext.disposable',
         '--module',
         mode,
         '--skipLibCheck',
@@ -180,8 +193,8 @@ execFileSync(
   import { readFile } from '@hostlib/node/fs/promises';
   import { Buffer } from '@hostlib/node/buffer';
   import { globals } from '@hostlib/node/globals';
-  import { globals as page } from '@hostlib/web/window';
-  import { globals as worker } from '@hostlib/web/worker';
+  import { globals as page } from '@hostlib/web/globals/window';
+  import { globals as worker } from '@hostlib/web/globals/worker';
   strictEqual(globals.Buffer, Buffer);
   strictEqual(readFile, native);
   strictEqual(page, globalThis);

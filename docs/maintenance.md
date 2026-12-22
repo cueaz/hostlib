@@ -46,10 +46,12 @@ the staged consumer before replacing outputs.
   package wildcard. The adapter groups split module declarations, preserves
   CommonJS export assignments and rewrites module specifiers to relative
   declarations. Global augmentations target a private scope. The Undici
-  declaration graph and license ship with the package. TypeScript loads
-  ESNext Float16 and Disposable declarations for these types.
+  declaration graph and license ship with the package. Consumers select
+  ES2025 and ESNext.Disposable explicitly. The emitter removes upstream
+  library directives from Node and Web. The isolation test compares global
+  symbols, ambient modules and loaded libraries against an empty project.
 - **Cloudflare** pairs workers-types and workerd by release suffix. The
-  adapter strips ambient module blocks, probes actual global and native
+  adapter converts ambient modules to external modules, probes actual global and native
   export names under the release compatibility date, and runs the emitted
   modules inside workerd. Keep the two versions together. Check the bundled
   upstream notice against the matching workerd release when upgrading.
@@ -72,15 +74,17 @@ before merging an update. Each host has a different boundary.
 | --- | --- | --- |
 | Web | Members in the six configured profiles, including the current generator's iterable declarations | New profiles, a changed build entry point, a different registration structure, or changes to the declaration file layout |
 | Node | Canonical `node:` modules, nested paths, overloads and merged declarations in the active type program | New dependency packages beyond Undici, new kinds of global augmentation, package layout changes, or built-ins absent from the declarations |
-| workerd | Supported declarations in the standard globals file and the namespace exported by `cloudflare:workers` | Other ambient modules, experimental declarations, deployment-specific flags, new declaration kinds, or a different module export structure |
+| workerd | Standard globals and supported `cloudflare:*` module declarations | New ambient patterns, experimental declarations, deployment-specific flags, new declaration kinds, or a different module export structure |
 
 For Web, compare the original declaration portion of each standard profile
 with the pinned generator's baselines. Dedicated worker has its own exposure
 tests because the current upstream revision has no dedicated worker baseline.
 
 For workerd, inspect every `declare module` in the standard input on upgrade.
-Only `cloudflare:workers` currently has a native subpath. A declared value
-is re-exported only when the runtime exposes it. Conversely, a runtime value
+Native modules use `cloudflare/<name>`. The `assets:*` wildcard becomes a
+type-only contract. The workers namespace exposes declared runtime values.
+When a native module fails to load, compare the wrapper's error with the
+native error and verify availability in the target deployment. Conversely, a runtime value
 without a corresponding declaration is omitted. The runtime tests check the
 selected names for identity. They do not establish that every runtime name
 was selected or that every compatibility date behaves the same way.
@@ -89,6 +93,30 @@ The upgrade fixtures exercise a new nested Node module, reformatted and
 reordered Web registrations, and Cloudflare namespace renames and merged
 interfaces. They also exercise failures for unrecognized source structures.
 Run the full suite on the actual lockfile update before accepting it.
+
+## Release policy
+
+Version each npm package independently, starting at `0.1.0`. Before 1.0,
+reserve patches for compatible fixes and bump the minor for additions or
+breaking changes. From 1.0, bump the major for breaking changes and the
+minor for compatible additions. Treat narrower parameter types, changed
+overload resolution, removed paths and higher compiler requirements as
+potential breaking changes. Document migrations before releasing.
+
+Choose versions after reviewing generated diffs. Update the affected
+package manifests and rebuild. Release the CLI separately when its bundled
+index changes. Compare `dist/versions.json` across releases for the exact
+inputs. Dependency automation neither decides compatibility nor publishes.
+
+## Licensing
+
+Keep the MIT banner on hostlib sources, tests and generated JavaScript.
+Place it after a shebang. Use comment lines in shell and workflow files.
+Keep JSON, lockfiles and verbatim third-party texts free of added banners.
+Mark adapted Web and workerd declarations with both MIT and Apache-2.0
+and identify the source. Preserve upstream attributions. pnpm includes the
+root MIT license in each tarball. Keep the upstream texts alongside generated
+declarations and check the installed packages before publishing.
 
 ## Dependency automation
 

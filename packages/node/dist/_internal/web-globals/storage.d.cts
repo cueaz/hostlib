@@ -1,6 +1,11 @@
+/**
+ * @license
+ * Copyright 2026-present cueaz
+ * SPDX-License-Identifier: MIT
+ */
+// Adapted by hostlib from @types/node@26.6.11. See the accompanying upstream license.
 import * as globalThis from "../scope.cjs";
 import { localStorage, sessionStorage } from "../scope.cjs";
-// Adapted by hostlib from @types/node@26.6.11
 export {};
 type _Storage = typeof globalThis extends { onabort: any } ? {} : Storage;
 interface Storage {

@@ -1,6 +1,11 @@
+/**
+ * @license
+ * Copyright 2026-present cueaz
+ * SPDX-License-Identifier: MIT
+ */
+// Adapted by hostlib from @types/node@26.6.11. See the accompanying upstream license.
 import * as globalThis from "../scope.cjs";
 import { navigator } from "../scope.cjs";
-// Adapted by hostlib from @types/node@26.6.11
 export {};
 import { LockManager } from "../../worker_threads.cjs";
 type _Navigator = typeof globalThis extends { onabort: any } ? {} : Navigator;

@@ -1,5 +1,10 @@
+/**
+ * @license
+ * Copyright 2026-present cueaz
+ * SPDX-License-Identifier: MIT
+ */
+// Adapted by hostlib from @types/node@26.6.11. See the accompanying upstream license.
 import { Headers, Request, Response } from "./_internal/scope.cjs";
-// Adapted by hostlib from @types/node@26.6.11
 import { EventEmitter } from "./events.cjs";
 /**
      * The `inspector.Session` is used for dispatching messages to the V8 inspector

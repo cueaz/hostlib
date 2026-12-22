@@ -25,7 +25,7 @@ export const projectWeb = (api: API) => {
     return projectAmbient(
       api,
       join(build.path, 'generated', file),
-      `web/${name}`,
+      `web/globals/${name}`,
       `TypeScript-DOM-lib-generator@${revision}/${file}`,
       scope,
     );

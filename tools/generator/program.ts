@@ -8,7 +8,7 @@ import { formatDiagnostics, ModuleKind, type Program } from 'typescript/sync';
 
 export const options = {
   types: [],
-  lib: ['es2024'],
+  lib: ['es2025', 'esnext.disposable'],
   module: ModuleKind.NodeNext,
   strict: true,
   exactOptionalPropertyTypes: true,

@@ -1,6 +1,11 @@
+/**
+ * @license
+ * Copyright 2026-present cueaz
+ * SPDX-License-Identifier: MIT
+ */
+// Adapted by hostlib from @types/node@26.6.11. See the accompanying upstream license.
 import * as globalThis from "./_internal/scope.cjs";
 import { AbortSignal, NodeJS, exports, module } from "./_internal/scope.cjs";
-// Adapted by hostlib from @types/node@26.6.11
 import { AssertMethodNames, AssertPredicate } from "./assert.cjs";
 import { Readable, ReadableEventMap } from "./stream.cjs";
 import { TestEvent } from "./test/reporters.cjs";

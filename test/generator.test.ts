@@ -156,12 +156,12 @@ describe('validated emission', () => {
     using dir = mkdtempDisposableSync(join(tmpdir(), 'hostlib-facade-'));
     using api = new API();
     const entries = projectWeb(api);
-    const page = entries.find((e) => e.path === 'web/window')!;
+    const page = entries.find((e) => e.path === 'web/globals/window')!;
     const original = page.text;
     for (const changed of ['readonly URL: number;', 'URL: typeof URL;']) {
       page.text = original.replace('readonly URL: typeof URL;', changed);
       await expect(emit(api, entries, ['web'], dir.path)).rejects.toThrow(
-        'Global contract drift in web/window#URL',
+        'Global contract drift in web/globals/window#URL',
       );
     }
     for (const injection of [
@@ -170,7 +170,7 @@ describe('validated emission', () => {
     ]) {
       page.text = `${original}\n${injection}`;
       await expect(emit(api, entries, ['web'], dir.path)).rejects.toThrow(
-        'Unexpected ambient exposure in web/window',
+        'Unexpected ambient exposure in web/globals/window',
       );
     }
   }, 60000);

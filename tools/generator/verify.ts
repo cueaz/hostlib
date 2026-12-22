@@ -100,7 +100,16 @@ export const verify = (
     for (const file of entry.support?.keys() ?? [])
       allowed.add(join(dirname(published.get(entry.path)!), file));
   for (const filename of program.getSourceFileNames()) {
-    if (allowed.has(filename)) continue;
+    if (allowed.has(filename)) {
+      const input = program.getSourceFile(filename)!;
+      if (
+        input.libReferenceDirectives.length ||
+        input.referencedFiles.length ||
+        input.typeReferenceDirectives.length
+      )
+        throw new Error(`Unexpected declaration dependency: ${filename}`);
+      continue;
+    }
     if (
       !program.isSourceFileDefaultLibrary(program.getSourceFile(filename)!) ||
       !/^lib\.(es\d+|esnext\.(float16|disposable)|decorators)[.]/.test(
@@ -177,7 +186,9 @@ export const verify = (
     // These adapters preserve the entire input. Check it separately from
     // the graph, whose edges cannot encode literals or primitive types.
     const file = program.getSourceFile(published.get(path)!)!;
-    const offset = entry.projection ? file.text.indexOf('\n') + 1 : 0;
+    const offset = entry.projection
+      ? file.getPositionOfLineAndCharacter(entry.projection.headerLines, 0)
+      : 0;
     if (
       !file.text.startsWith(entry.original, offset) ||
       (!entry.projection && file.text !== entry.original)

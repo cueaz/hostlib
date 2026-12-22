@@ -113,3 +113,24 @@ export const generateDom = (api: API) => {
     throw error;
   }
 };
+
+export const webInputs = () => {
+  const dependencies = JSON.parse(
+    readFileSync(join(local, 'package.json'), 'utf8'),
+  ).devDependencies;
+  return Object.fromEntries(
+    Object.keys(dependencies)
+      .sort()
+      .map((name) => [
+        name,
+        name === '@typescript/dom-lib-generator'
+          ? revision
+          : (JSON.parse(
+              readFileSync(
+                join(local, 'node_modules', name, 'package.json'),
+                'utf8',
+              ),
+            ).version as string),
+      ]),
+  );
+};

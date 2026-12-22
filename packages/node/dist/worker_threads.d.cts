@@ -1,6 +1,11 @@
+/**
+ * @license
+ * Copyright 2026-present cueaz
+ * SPDX-License-Identifier: MIT
+ */
+// Adapted by hostlib from @types/node@26.6.11. See the accompanying upstream license.
 import * as globalThis from "./_internal/scope.cjs";
 import { AbortSignal, AddEventListenerOptions, Event, EventListener, EventListenerObject, EventListenerOptions, EventTarget, NodeJS, performance } from "./_internal/scope.cjs";
-// Adapted by hostlib from @types/node@26.6.11
 import {
         EventEmitter,
         InternalEventEmitter,

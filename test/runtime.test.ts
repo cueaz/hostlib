@@ -6,12 +6,13 @@
 
 import { Buffer as NativeBuffer } from 'node:buffer';
 import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { readFile as nativeReadFile } from 'node:fs/promises';
 import { Buffer } from '@hostlib/node/buffer';
 import { readFile } from '@hostlib/node/fs/promises';
 import { globals as node } from '@hostlib/node/globals';
-import * as windowProfile from '@hostlib/web/window';
-import * as workerProfile from '@hostlib/web/worker';
+import * as windowProfile from '@hostlib/web/globals/window';
+import * as workerProfile from '@hostlib/web/globals/worker';
 import { describe, expect, it } from 'vitest';
 
 describe('runtime contracts', () => {
@@ -46,16 +47,28 @@ const cli = (...args: string[]) =>
   });
 
 describe('hostlib', () => {
+  it('distinguishes the CLI release from its indexed host releases', () => {
+    const read = (path: string) => JSON.parse(readFileSync(path, 'utf8'));
+    expect(cli('--version').trim()).toBe(
+      read('packages/cli/package.json').version,
+    );
+    const hosts = JSON.parse(cli('versions'));
+    for (const name of ['node', 'web', 'workerd']) {
+      expect(hosts[`@hostlib/${name}`]).toEqual(
+        read(`packages/${name}/dist/versions.json`),
+      );
+    }
+  });
   it('finds both access paths', () => {
     const result = cli('find', 'Buffer');
     expect(result).toContain('@hostlib/node/globals  globals.Buffer');
     expect(result).toContain('@hostlib/node/buffer  export Buffer');
   });
   it('compares names without claiming compatibility', () => {
-    const diff = cli('diff', 'web/window', 'web/worker');
+    const diff = cli('diff', 'web/globals/window', 'web/globals/worker');
     expect(diff).toMatch(/^- document$/m);
     expect(diff).not.toMatch(/^[+-] fetch$/m);
-    expect(() => cli('diff', 'web/window', 'unknown')).toThrow();
+    expect(() => cli('diff', 'web/globals/window', 'unknown')).toThrow();
   });
 });
 
@@ -73,7 +86,7 @@ describe('hostlib explain', () => {
     );
   });
   it('keeps dependencies in the selected web profile', () => {
-    for (const path of ['web/window', 'web/worker']) {
+    for (const path of ['web/globals/window', 'web/globals/worker']) {
       const text = cli('explain', path, 'fetch');
       expect(text).toContain('TypeScript-DOM-lib-generator@');
       expect(text.match(/^ {2}.+$/gm)).toEqual(
@@ -82,8 +95,8 @@ describe('hostlib explain', () => {
         ),
       );
     }
-    expect(() => cli('explain', 'web/worker', 'document')).toThrow();
-    expect(() => cli('explain', 'web/window', '__proto__')).toThrow();
+    expect(() => cli('explain', 'web/globals/worker', 'document')).toThrow();
+    expect(() => cli('explain', 'web/globals/window', '__proto__')).toThrow();
   });
 });
 
@@ -98,8 +111,10 @@ it('retains Node buffer overloads and native encoded reads', async () => {
 
 it('distinguishes Worker scopes in the generated index', () => {
   const result = cli('find', 'clients');
-  expect(result).toContain('@hostlib/web/service-worker  globals.clients');
-  expect(result).not.toContain('@hostlib/web/dedicated-worker');
+  expect(result).toContain(
+    '@hostlib/web/globals/service-worker  globals.clients',
+  );
+  expect(result).not.toContain('@hostlib/web/globals/dedicated-worker');
   expect(cli('find', 'WorkerEntrypoint')).toContain(
     '@hostlib/workerd/cloudflare/workers  export WorkerEntrypoint',
   );

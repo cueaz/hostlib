@@ -1,6 +1,11 @@
+/**
+ * @license
+ * Copyright 2026-present cueaz
+ * SPDX-License-Identifier: MIT
+ */
+// Adapted by hostlib from @types/node@26.6.11. See the accompanying upstream license.
 import * as globalThis from "../scope.cjs";
 import { BroadcastChannel, MessageChannel, MessagePort, structuredClone } from "../scope.cjs";
-// Adapted by hostlib from @types/node@26.6.11
 export {};
 import * as worker_threads from "../../worker_threads.cjs";
 type _BroadcastChannel = typeof globalThis extends { onmessage: any } ? {} : worker_threads.BroadcastChannel;

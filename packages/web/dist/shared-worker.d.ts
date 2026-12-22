@@ -1,6 +1,11 @@
-// Adapted by hostlib from TypeScript-DOM-lib-generator@45f02a64c57643ab8eb0465d6fa2dde68a8903d0/sharedworker.generated.d.ts
-/// <reference lib="es2015" />
-/// <reference lib="es2018.asynciterable" />
+/**
+ * @license
+ * Copyright 2026-present cueaz
+ * SPDX-License-Identifier: MIT AND Apache-2.0
+ */
+// Adapted by hostlib from TypeScript-DOM-lib-generator@45f02a64c57643ab8eb0465d6fa2dde68a8903d0/sharedworker.generated.d.ts. See the accompanying upstream license.
+
+
 
 /////////////////////////////
 /// SharedWorker APIs

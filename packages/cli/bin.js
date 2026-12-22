@@ -6,8 +6,12 @@
  */
 
 import manifest from './dist/manifest.json' with { type: 'json' };
+import versions from './dist/versions.json' with { type: 'json' };
+import pkg from './package.json' with { type: 'json' };
 
-const usage = `hostlib list
+const usage = `hostlib --version
+hostlib versions
+hostlib list
 hostlib find <name>
 hostlib explain <profile> <name>
 hostlib diff <left> <right>
@@ -74,6 +78,9 @@ const run = ([command, ...args]) => {
   const [left, right] = args;
   const entries = Object.entries(manifest);
   if (!command || command === '--help') return usage;
+  if (command === '--version' && !args.length) return pkg.version;
+  if (command === 'versions' && !args.length)
+    return JSON.stringify(versions, null, 2);
   if (command === 'list' && !args.length) {
     return entries.map(([path, api]) => `${path}  ${api.source}`).join('\n');
   }

@@ -1,6 +1,11 @@
+/**
+ * @license
+ * Copyright 2026-present cueaz
+ * SPDX-License-Identifier: MIT
+ */
+// Adapted by hostlib from @types/node@26.6.11. See the accompanying upstream license.
 import * as globalThis from "../scope.cjs";
 import { CloseEvent, CloseEventInit, ErrorEvent, ErrorEventInit, EventSource, EventSourceInit, FormData, Headers, MessageEvent, MessageEventInit, Request, RequestInit, Response, ResponseInit, URL, WebSocket, WebSocketInit, fetch } from "../scope.cjs";
-// Adapted by hostlib from @types/node@26.6.11
 export {};
 import * as undici from "../undici/index.cjs";
 type _CloseEvent = typeof globalThis extends { onmessage: any } ? {} : undici.CloseEvent;

@@ -1,6 +1,11 @@
+/**
+ * @license
+ * Copyright 2026-present cueaz
+ * SPDX-License-Identifier: MIT
+ */
+// Adapted by hostlib from @types/node@26.6.11. See the accompanying upstream license.
 import * as globalThis from "../scope.cjs";
 import { Blob, BlobPropertyBag, File, FilePropertyBag, atob, btoa } from "../scope.cjs";
-// Adapted by hostlib from @types/node@26.6.11
 export {};
 import * as buffer from "../../buffer.cjs";
 type _Blob = typeof globalThis extends { onmessage: any } ? {} : buffer.Blob;

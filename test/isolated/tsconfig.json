@@ -1,7 +1,7 @@
 {
   "extends": ["../../tsconfig.base.json"],
   "compilerOptions": {
-    "lib": ["es2024"],
+    "lib": ["es2025", "esnext.disposable"],
     "types": [],
     "skipLibCheck": false,
     "outDir": "../../node_modules/.tmp/isolated"

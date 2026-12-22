@@ -20,6 +20,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import type { API } from 'typescript/sync';
 import type { Entry } from './graph.ts';
 import { type Host, hosts } from './hosts.ts';
+import { banner } from './license.ts';
 import { verify } from './verify.ts';
 import { verifyWorker } from './workerd.ts';
 
@@ -68,11 +69,15 @@ const emitRuntime = async (
   js: string,
 ) => {
   const builtin = native?.startsWith('node:');
-  const code = builtin
-    ? `export * from '${native}';\nexport { default } from '${native}';\n`
-    : native
-      ? `export { ${surface.exports.join(', ')} } from '${native}';\n`
-      : 'export const globals = globalThis;\n';
+  const runtime =
+    surface.exports.length === 0 && !native
+      ? 'export {};\n'
+      : builtin
+        ? `export * from '${native}';\nexport { default } from '${native}';\n`
+        : native
+          ? `export { ${surface.exports.join(', ')} } from '${native}';\n`
+          : 'export const globals = globalThis;\n';
+  const code = `${banner()}\n${runtime}`;
   if (files.has(js))
     strictEqual(files.get(js), code, `Conflicting output ${path}`);
   else {
@@ -81,7 +86,7 @@ const emitRuntime = async (
   }
 
   if (
-    native === 'cloudflare:workers' ||
+    native?.startsWith('cloudflare:') ||
     (native && builtin && !isBuiltin(native))
   )
     return;
@@ -107,25 +112,36 @@ const stage = async (api: API, dir: string, entries: Entry[]) => {
   const manifest = createManifest(entries);
   write(join(dir, 'package.json'), '{"type":"module"}');
   const published = new Map<string, string>();
+  const versions: Record<string, unknown> = {};
   const byPath = new Map(entries.map((entry) => [entry.path, entry]));
-  for (const [host, { pkg, license, notice }] of Object.entries(hosts)) {
+  for (const [host, { pkg, license, notice, inputs }] of Object.entries(
+    hosts,
+  )) {
     strictEqual(pkg.name, `@hostlib/${host}`);
     if (!entries.some((e) => e.path.startsWith(`${host}/`))) continue;
     mkdirSync(join(dir, host, 'dist'), { recursive: true });
     copyFileSync(license, join(dir, host, 'dist', notice));
+    const metadata = { version: pkg.version, inputs: inputs() };
+    versions[pkg.name] = metadata;
+    write(
+      join(dir, host, 'dist/versions.json'),
+      `${JSON.stringify(metadata, null, 2)}\n`,
+    );
     const outputs = Object.entries(pkg.exports).flatMap(([pattern, output]) => {
       if (!output) return [];
-      if (pattern !== './*') return [{ key: pattern, output }];
+      if (!pattern.endsWith('/*')) return [{ key: pattern, output }];
+      const prefix = pattern.slice(0, -1);
+      const root = host + prefix.slice(1);
       return entries
         .filter(
           (e) =>
-            e.path.startsWith(`${host}/`) &&
+            e.path.startsWith(root) &&
             !Object.hasOwn(pkg.exports, `.${e.path.slice(host.length)}`),
         )
         .map((entry) => {
-          const name = entry.path.slice(host.length + 1);
+          const name = entry.path.slice(root.length);
           return {
-            key: `./${name}`,
+            key: prefix + name,
             output: {
               types: output.types.replace('*', name),
               default: output.default.replace('*', name),
@@ -170,8 +186,12 @@ const stage = async (api: API, dir: string, entries: Entry[]) => {
   const probe = join(dir, 'consumer.mts');
   write(probe, checks.join('\n'));
   verify(api, probe, published, entries);
-  const workers = manifest['workerd/cloudflare/workers'];
-  if (workers) verifyWorker(join(dir, 'workerd/dist'), workers.exports);
+  if (manifest['workerd/globals'])
+    verifyWorker(join(dir, 'workerd/dist'), manifest);
+  write(
+    join(dir, 'cli/dist/versions.json'),
+    `${JSON.stringify(versions, null, 2)}\n`,
+  );
   write(join(dir, 'cli/dist/manifest.json'), `${JSON.stringify(manifest)}\n`);
 };
 

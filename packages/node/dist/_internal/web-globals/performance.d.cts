@@ -1,6 +1,11 @@
+/**
+ * @license
+ * Copyright 2026-present cueaz
+ * SPDX-License-Identifier: MIT
+ */
+// Adapted by hostlib from @types/node@26.6.11. See the accompanying upstream license.
 import * as globalThis from "../scope.cjs";
 import { Performance, PerformanceEntry, PerformanceMark, PerformanceMeasure, PerformanceObserver, PerformanceObserverEntryList, PerformanceResourceTiming, performance } from "../scope.cjs";
-// Adapted by hostlib from @types/node@26.6.11
 export {};
 import * as perf_hooks from "../../perf_hooks.cjs";
 type _Performance = typeof globalThis extends { onmessage: any } ? {} : perf_hooks.Performance;

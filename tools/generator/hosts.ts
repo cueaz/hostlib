@@ -8,20 +8,26 @@ import { pathToFileURL } from 'node:url';
 import node from '../../packages/node/package.json' with { type: 'json' };
 import web from '../../packages/web/package.json' with { type: 'json' };
 import workerd from '../../packages/workerd/package.json' with { type: 'json' };
-import { upstream } from '../dom/generate.ts';
+import { upstream, webInputs } from '../dom/generate.ts';
 import { projectNode } from './node.ts';
+import { node as types, undici } from './node-source.ts';
 import { projectWeb } from './web.ts';
-import { projectWorkerd } from './workerd.ts';
+import { projectWorkerd, workerInputs } from './workerd.ts';
 
 export const hosts = {
   web: {
     pkg: web,
+    inputs: webInputs,
     project: projectWeb,
     license: new URL('LICENSE.txt', pathToFileURL(upstream)),
     notice: 'dom-LICENSE.txt',
   },
   node: {
     pkg: node,
+    inputs: () => ({
+      '@types/node': types.version,
+      'undici-types': undici.version,
+    }),
     project: projectNode,
     license: new URL(
       './LICENSE',
@@ -31,6 +37,7 @@ export const hosts = {
   },
   workerd: {
     pkg: workerd,
+    inputs: workerInputs,
     project: projectWorkerd,
     license: new URL('../contracts/workerd-LICENSE.txt', import.meta.url),
     notice: 'workerd-LICENSE.txt',

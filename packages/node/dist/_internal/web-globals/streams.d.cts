@@ -1,6 +1,11 @@
+/**
+ * @license
+ * Copyright 2026-present cueaz
+ * SPDX-License-Identifier: MIT
+ */
+// Adapted by hostlib from @types/node@26.6.11. See the accompanying upstream license.
 import * as globalThis from "../scope.cjs";
 import { ByteLengthQueuingStrategy, CompressionStream, CountQueuingStrategy, DecompressionStream, QueuingStrategy, ReadableByteStreamController, ReadableStream, ReadableStreamBYOBReader, ReadableStreamBYOBRequest, ReadableStreamDefaultController, ReadableStreamDefaultReader, ReadableWritablePair, TextDecoderStream, TextEncoderStream, TransformStream, TransformStreamDefaultController, WritableStream, WritableStreamDefaultController, WritableStreamDefaultWriter } from "../scope.cjs";
-// Adapted by hostlib from @types/node@26.6.11
 export {};
 import * as webstreams from "../../stream/web.cjs";
 type _ByteLengthQueuingStrategy = typeof globalThis extends { onmessage: any } ? {}

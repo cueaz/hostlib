@@ -1,4 +1,9 @@
-// Adapted by hostlib from undici-types@8.9.0
+/**
+ * @license
+ * Copyright 2026-present cueaz
+ * SPDX-License-Identifier: MIT
+ */
+// Adapted by hostlib from undici-types@8.9.0. See the accompanying upstream license.
 import { URL, UrlObject } from "../../url.cjs"
 import { Duplex } from "../../stream.cjs"
 import Dispatcher from "./dispatcher.cjs"

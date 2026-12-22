@@ -31,10 +31,12 @@ import {
   isVariableStatement,
 } from 'typescript/ast/is';
 import type { Program } from 'typescript/sync';
+import { banner } from './license.ts';
 
 const metadata = (path: string) => {
   const { name, version, types } = JSON.parse(readFileSync(path, 'utf8'));
   return {
+    version: version as string,
     root: dirname(path),
     source: `${name}@${version}`,
     index: join(dirname(path), types),
@@ -236,14 +238,14 @@ export const renderNode = (
       .slice(0, start - statement.getFullStart())
       .trim();
     if (doc.startsWith('/**')) lines.push(doc);
+    else if (key.startsWith('_internal/undici/'))
+      for (const line of doc.split('\n'))
+        if (/^\/\/(?!\/).*\b(MIT|copyright|license)\b/i.test(line))
+          lines.push(line);
     lines.push(text);
   }
   const prelude: string[] = [];
   if (key === scope) {
-    prelude.push(
-      '/// <reference lib="esnext.float16" />',
-      '/// <reference lib="esnext.disposable" />',
-    );
     for (const [id, group] of units)
       if (group.some(globalBlock))
         prelude.push(`import "${specifier(key, id)}";`);
@@ -265,8 +267,9 @@ export const renderNode = (
     ? undici.source
     : node.source;
   return [
+    banner(),
+    `// Adapted by hostlib from ${source}. See the accompanying upstream license.`,
     ...prelude,
-    `// Adapted by hostlib from ${source}`,
     ...lines,
     '',
   ].join('\n');

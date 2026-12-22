@@ -1,5 +1,10 @@
+/**
+ * @license
+ * Copyright 2026-present cueaz
+ * SPDX-License-Identifier: MIT
+ */
+// Adapted by hostlib from @types/node@26.6.11. See the accompanying upstream license.
 import { NodeJS, ReadableStream, WritableStream } from "./_internal/scope.cjs";
-// Adapted by hostlib from @types/node@26.6.11
 import { AsyncCompleter, Completer, Interface, InterfaceEventMap } from "./readline.cjs";
 import { InspectOptions } from "./util.cjs";
 import { Context } from "./vm.cjs";

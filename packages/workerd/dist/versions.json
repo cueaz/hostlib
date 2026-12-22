@@ -1,0 +1,9 @@
+{
+  "version": "0.1.0",
+  "inputs": {
+    "@cloudflare/workers-types": "5.20261217.1",
+    "workerd": "1.20261217.1",
+    "compatibilityDate": "2026-12-17",
+    "compatibilityFlags": []
+  }
+}

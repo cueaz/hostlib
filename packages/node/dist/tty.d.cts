@@ -1,4 +1,9 @@
-// Adapted by hostlib from @types/node@26.6.11
+/**
+ * @license
+ * Copyright 2026-present cueaz
+ * SPDX-License-Identifier: MIT
+ */
+// Adapted by hostlib from @types/node@26.6.11. See the accompanying upstream license.
 import * as net from "./net.cjs";
 /**
      * The `tty.isatty()` method returns `true` if the given `fd` is associated with

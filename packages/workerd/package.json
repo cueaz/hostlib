@@ -1,8 +1,8 @@
 {
   "name": "@hostlib/workerd",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Isolated Cloudflare Workers APIs",
-  "license": "MIT",
+  "license": "(MIT AND Apache-2.0)",
   "author": "cueaz",
   "repository": {
     "type": "git",
@@ -18,9 +18,13 @@
       "types": "./dist/globals.d.ts",
       "default": "./dist/globals.js"
     },
-    "./cloudflare/workers": {
-      "types": "./dist/cloudflare/workers.d.ts",
-      "default": "./dist/cloudflare/workers.js"
+    "./assets": {
+      "types": "./dist/assets.d.ts",
+      "default": "./dist/assets.js"
+    },
+    "./cloudflare/*": {
+      "types": "./dist/cloudflare/*.d.ts",
+      "default": "./dist/cloudflare/*.js"
     }
   },
   "files": [

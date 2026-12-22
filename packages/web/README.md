@@ -27,7 +27,7 @@ visible throughout the project.
 ### Register a service worker from a page
 
 ```ts
-import { globals as page } from '@hostlib/web/window';
+import { globals as page } from '@hostlib/web/globals/window';
 
 if ('serviceWorker' in page.navigator) {
   await page.navigator.serviceWorker.register('/sw.js', { type: 'module' });
@@ -40,7 +40,7 @@ In the worker entry point that builds to `/sw.js`, use the service worker
 profile. TypeScript infers the event type from `'activate'`.
 
 ```ts
-import { globals as worker } from '@hostlib/web/service-worker';
+import { globals as worker } from '@hostlib/web/globals/service-worker';
 
 worker.addEventListener('activate', (event) => {
   event.waitUntil(worker.clients.claim());
@@ -52,7 +52,7 @@ worker.addEventListener('activate', (event) => {
 A type-only import adds no JavaScript to the output.
 
 ```ts
-import type { Document } from '@hostlib/web/window';
+import type { Document } from '@hostlib/web/globals/window';
 
 export const readTitle = (page: Document) => page.title.trim();
 ```
@@ -61,12 +61,12 @@ export const readTitle = (page: Document) => page.title.trim();
 
 | Import path | APIs to look for |
 | --- | --- |
-| `@hostlib/web/window` | `document`, `history`, page events |
-| `@hostlib/web/dedicated-worker` | `postMessage`, `onmessage` |
-| `@hostlib/web/shared-worker` | `onconnect` and message ports |
-| `@hostlib/web/service-worker` | `clients`, `registration`, fetch events |
-| `@hostlib/web/audio-worklet` | `registerProcessor`, `AudioWorkletProcessor` |
-| `@hostlib/web/worker` | The combined Web Worker declaration set |
+| `@hostlib/web/globals/window` | `document`, `history`, page events |
+| `@hostlib/web/globals/dedicated-worker` | `postMessage`, `onmessage` |
+| `@hostlib/web/globals/shared-worker` | `onconnect` and message ports |
+| `@hostlib/web/globals/service-worker` | `clients`, `registration`, fetch events |
+| `@hostlib/web/globals/audio-worklet` | `registerProcessor`, `AudioWorkletProcessor` |
+| `@hostlib/web/globals/worker` | The combined Web Worker declaration set |
 
 Prefer the specific profile when you know the worker kind. The combined
 set includes APIs that may be unavailable in your worker.
@@ -74,3 +74,8 @@ set includes APIs that may be unavailable in your worker.
 Each profile exports `globals` and its `Globals` type. At runtime `globals`
 is the current realm's `globalThis`. Importing a profile cannot create a
 worker or add browser features. Check availability in your target browsers.
+
+## Versions
+
+The package follows its own release cycle. See `dist/versions.json` in the
+installed package for the exact inputs used to generate its declarations.

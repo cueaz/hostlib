@@ -1,6 +1,11 @@
+/**
+ * @license
+ * Copyright 2026-present cueaz
+ * SPDX-License-Identifier: MIT
+ */
+// Adapted by hostlib from @types/node@26.6.11. See the accompanying upstream license.
 import * as globalThis from "../scope.cjs";
 import { Crypto, CryptoKey, SubtleCrypto, crypto } from "../scope.cjs";
-// Adapted by hostlib from @types/node@26.6.11
 export {};
 import { webcrypto } from "../../crypto.cjs";
 type _Crypto = typeof globalThis extends { onmessage: any } ? {} : webcrypto.Crypto;

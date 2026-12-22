@@ -1,5 +1,10 @@
+/**
+ * @license
+ * Copyright 2026-present cueaz
+ * SPDX-License-Identifier: MIT
+ */
+// Adapted by hostlib from @types/node@26.6.11. See the accompanying upstream license.
 import { AbortSignal, Headers, NodeJS, Request, Response, setTimeout } from "./_internal/scope.cjs";
-// Adapted by hostlib from @types/node@26.6.11
 import { NonSharedBuffer } from "./buffer.cjs";
 import { LookupOptions } from "./dns.cjs";
 import { EventEmitter } from "./events.cjs";

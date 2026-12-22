@@ -1,5 +1,10 @@
+/**
+ * @license
+ * Copyright 2026-present cueaz
+ * SPDX-License-Identifier: MIT
+ */
+// Adapted by hostlib from @types/node@26.6.11. See the accompanying upstream license.
 import { AbortSignal, Buffer, BufferEncoding, NodeJS, QueuingStrategy, ReadableStream, ReadableWritablePair, TransformStream, WritableStream } from "./_internal/scope.cjs";
-// Adapted by hostlib from @types/node@26.6.11
 import { Blob } from "./buffer.cjs";
 import { Abortable, EventEmitter } from "./events.cjs";
 import { ByteReadableStream, toAsyncStreamable } from "./stream/iter.cjs";

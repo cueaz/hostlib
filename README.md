@@ -17,7 +17,7 @@ there.
 In `indexer.ts`, the worker sends progress to the page.
 
 ```ts
-import { globals as worker } from '@hostlib/web/dedicated-worker';
+import { globals as worker } from '@hostlib/web/globals/dedicated-worker';
 
 export const reportProgress = (percent: number) => {
   worker.postMessage(percent);
@@ -28,7 +28,7 @@ export const reportProgress = (percent: number) => {
 In `page.ts`, the page owns the document.
 
 ```ts
-import { globals as page, type Worker } from '@hostlib/web/window';
+import { globals as page, type Worker } from '@hostlib/web/globals/window';
 
 export const showProgress = (indexer: Worker) => {
   indexer.onmessage = (event) => {
@@ -91,15 +91,23 @@ of installed type packages. You can migrate one file at a time while keeping
 your current settings. Any ambient declarations still loaded by the project
 remain visible to every file.
 
+For projects importing `@hostlib/node`, set `"lib": ["ES2025", "ESNext.Disposable"]`
+to include Float16 arrays and disposal protocols. You can keep your existing
+emit target. No hostlib import adds standard libraries to your project.
+
 ## Choose an import
+
+Use `@hostlib/<host>/globals` for the global object. Web has multiple realms,
+so add a profile after `globals/`. Native modules keep their own paths.
 
 | Where the code runs | Import from |
 | --- | --- |
-| Browser page | `@hostlib/web/window` |
-| Dedicated worker | `@hostlib/web/dedicated-worker` |
-| Shared worker | `@hostlib/web/shared-worker` |
-| Service worker | `@hostlib/web/service-worker` |
-| Audio worklet | `@hostlib/web/audio-worklet` |
+| Browser page | `@hostlib/web/globals/window` |
+| Combined worker APIs | `@hostlib/web/globals/worker` |
+| Dedicated worker | `@hostlib/web/globals/dedicated-worker` |
+| Shared worker | `@hostlib/web/globals/shared-worker` |
+| Service worker | `@hostlib/web/globals/service-worker` |
+| Audio worklet | `@hostlib/web/globals/audio-worklet` |
 | Node.js globals | `@hostlib/node/globals` |
 | Node.js built-ins | Replace `node:` with `@hostlib/node/` |
 | Cloudflare Workers | `@hostlib/workerd/globals`, `@hostlib/workerd/cloudflare/workers` |
@@ -111,7 +119,7 @@ polyfills. Native module imports preserve the original functions and classes.
 ### Compare two platforms without loading either
 
 ```ts
-import type { Request as BrowserRequest } from '@hostlib/web/window';
+import type { Request as BrowserRequest } from '@hostlib/web/globals/window';
 import type { Request as WorkerRequest } from '@hostlib/workerd/globals';
 
 export type WorkerOnlyKeys = Exclude<keyof WorkerRequest, keyof BrowserRequest>;
@@ -152,4 +160,6 @@ Configure the `GREETING` binding in your deployment. See
 
 ## License
 
-[MIT](LICENSE)
+hostlib code is [MIT licensed](LICENSE). Web and Cloudflare declarations
+also include Apache-2.0 material. Each package ships the applicable license
+texts and upstream notices.

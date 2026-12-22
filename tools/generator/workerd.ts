@@ -14,6 +14,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import type { Node } from 'typescript/ast';
 import {
   isClassDeclaration,
   isExportAssignment,
@@ -29,6 +30,7 @@ import {
 import type { API } from 'typescript/sync';
 import { projectAmbient } from './ambient.ts';
 import { analyze, type Entry } from './graph.ts';
+import { attribution } from './license.ts';
 import { options, validate } from './program.ts';
 
 const metadata = (name: string) =>
@@ -44,6 +46,12 @@ const releaseDate = (v: string) => {
 };
 const { date, patch } = releaseDate(release);
 const declarations = releaseDate(version);
+export const workerInputs = () => ({
+  '@cloudflare/workers-types': version,
+  workerd: release,
+  compatibilityDate: date,
+  compatibilityFlags: [],
+});
 
 export const runWorker = (
   script: string,
@@ -112,12 +120,53 @@ export const readWorkers = (api: API, raw: string) => {
   )
     throw new Error('Review cloudflare:workers export assignment');
   const namespace = assignment.expression.text;
+  const modules = new Map<string, { body: string[]; refs: Set<string> }>();
   const native = new Set<string>();
   const types = new Set<string>();
   let isolated = raw;
   for (const node of [...file.statements].reverse()) {
     if (!isModuleDeclaration(node)) continue;
     if (isStringLiteral(node.name)) {
+      const id = node.name.text;
+      if (id !== 'cloudflare:workers') {
+        if (
+          !node.body ||
+          !isModuleBlock(node.body) ||
+          !(id === 'assets:*' || /^cloudflare:[a-z0-9_-]+$/.test(id))
+        )
+          throw new Error(`Unsupported Workers module: ${id}`);
+        const group = modules.get(id) ?? {
+          body: [] as string[],
+          refs: new Set<string>(),
+        };
+        const visit = (part: Node): void => {
+          if (isIdentifier(part)) group.refs.add(part.text);
+          part.forEachChild(visit);
+        };
+        const body = node.body.statements.map((member) => {
+          visit(member);
+          const text = member.getText(file);
+          if (id === 'assets:*') {
+            if (!isVariableStatement(member))
+              throw new Error('Review assets:* declaration');
+            return member.declarationList.declarations
+              .map((d) => `readonly ${d.getText(file)};`)
+              .join('\n');
+          }
+          const doc = member
+            .getFullText(file)
+            .slice(0, member.getStart(file) - member.getFullStart())
+            .trim();
+          const prefix = text.startsWith('export ')
+            ? ''
+            : isInterfaceDeclaration(member) || isTypeAliasDeclaration(member)
+              ? 'export '
+              : 'declare ';
+          return `${doc ? `${doc}\n` : ''}${prefix}${text}`;
+        });
+        group.body.unshift(...body);
+        modules.set(id, group);
+      }
       // Keep upstream line coordinates after removing ambient module blocks.
       const start = node.getStart(file);
       isolated =
@@ -160,7 +209,7 @@ export const readWorkers = (api: API, raw: string) => {
       }
     }
   }
-  return { isolated, namespace, types, native };
+  return { isolated, namespace, types, native, modules };
 };
 
 export const projectWorkerd = (api: API): Entry[] => {
@@ -172,7 +221,7 @@ export const projectWorkerd = (api: API): Entry[] => {
     ),
     'utf8',
   );
-  const { isolated, namespace, types, native } = readWorkers(api, raw);
+  const { isolated, namespace, types, native, modules } = readWorkers(api, raw);
   const runtime = inspect();
   using dir = mkdtempDisposableSync(join(tmpdir(), 'hostlib-cf-'));
   const root = join(dir.path, 'globals.d.ts');
@@ -192,7 +241,7 @@ export const projectWorkerd = (api: API): Entry[] => {
   if (!exports.includes('WorkerEntrypoint'))
     throw new Error('Missing WorkerEntrypoint');
   const text = [
-    `// Adapted by hostlib from ${source}`,
+    attribution(source),
     `import type { Cloudflare, Rpc, ${namespace} as Workers } from '../globals.js';`,
     ...types,
     ...exports.map(
@@ -200,13 +249,42 @@ export const projectWorkerd = (api: API): Entry[] => {
     ),
     '',
   ].join('\n');
-  const path = 'workerd/cloudflare/workers';
-  const filename = join(dir.path, 'cloudflare/workers.d.ts');
+  const entries = [
+    { path: 'workerd/cloudflare/workers', text, native: 'cloudflare:workers' },
+  ] as { path: string; text: string; native?: string }[];
+  for (const [id, { body, refs }] of modules) {
+    const assets = id === 'assets:*';
+    const dependencies = globals.surface.types.filter((t) => refs.has(t));
+    const path = assets
+      ? 'workerd/assets'
+      : `workerd/cloudflare/${id.slice('cloudflare:'.length)}`;
+    entries.push({
+      path,
+      ...(!assets ? { native: id } : {}),
+      text: [
+        attribution(source),
+        ...(dependencies.length
+          ? [
+              `import type { ${dependencies.join(', ')} } from '${assets ? '.' : '..'}/globals.js';`,
+            ]
+          : []),
+        ...(assets ? ['export interface AssetModule {', ...body, '}'] : body),
+        '',
+      ].join('\n'),
+    });
+  }
   mkdirSync(join(dir.path, 'cloudflare'));
-  writeFileSync(filename, text);
-  using program = api.createProgram([root, filename], options);
+  const files = entries.map((entry) => {
+    const filename = join(
+      dir.path,
+      `${entry.path.slice('workerd/'.length)}.d.ts`,
+    );
+    writeFileSync(filename, entry.text);
+    return filename;
+  });
+  using program = api.createProgram([root, ...files], options);
   validate(program);
-  const surface = analyze(program.getProject().checker, [
+  const surfaces = analyze(program.getProject().checker, [
     {
       file: program.getSourceFile(root)!,
       ambient: true,
@@ -214,47 +292,70 @@ export const projectWorkerd = (api: API): Entry[] => {
       source,
       projection: globals.projection,
     },
-    {
-      file: program.getSourceFile(filename)!,
+    ...entries.map(({ path }, i) => ({
+      file: program.getSourceFile(files[i]!)!,
       ambient: false,
       path,
-      source: '@hostlib/workerd/cloudflare/workers.d.ts',
-    },
-  ]).get(path)!;
+      source: `@hostlib/${path}.d.ts`,
+    })),
+  ]);
   return [
     globals,
-    { path, surface, text, original: text, native: 'cloudflare:workers' },
+    ...entries.map((entry) => ({
+      ...entry,
+      original: entry.text,
+      surface: surfaces.get(entry.path)!,
+    })),
   ];
 };
 
-export const verifyWorker = (dist: string, names: string[]) => {
+export const verifyWorker = (
+  dist: string,
+  manifest: Record<string, { exports: string[] }>,
+) => {
+  const modules: Record<string, string> = {
+    'globals.js': readFileSync(join(dist, 'globals.js'), 'utf8'),
+  };
+  const expected: Record<string, string[]> = {};
+  for (const [path, surface] of Object.entries(manifest)) {
+    if (!path.startsWith('workerd/cloudflare/')) continue;
+    const file = `${path.slice('workerd/'.length)}.js`;
+    modules[file] = readFileSync(join(dist, file), 'utf8');
+    expected[path.slice('workerd/cloudflare/'.length)] = surface.exports;
+  }
   runWorker(
-    `import * as native from 'cloudflare:workers';
-import * as output from './cloudflare/workers.js';
-import { globals } from './globals.js';
+    `import { globals } from './globals.js';
 
 export default {
   async test() {
-    const expected = ${JSON.stringify(names)};
     if (globals !== globalThis || typeof globals.fetch !== 'function')
       throw new Error('Wrong global scope');
-    if (Object.keys(output).length !== expected.length)
-      throw new Error('Unexpected cloudflare:workers exports');
-    for (const key of expected) {
-      if (!(key in output) || !(key in native) || output[key] !== native[key])
-        throw new Error('Invalid native export ' + key);
+    for (const [name,keys] of Object.entries(${JSON.stringify(expected)})) {
+      const file='./cloudflare/'+name+'.js';
+      let native;
+      try {
+        native = await import('cloudflare:'+name);
+      } catch(error) {
+        // The standalone binary may lack the hosted email service.
+        if (name !== 'email' || !error.message.includes('cloudflare-internal:email')) throw error;
+        try { await import(file); } catch (wrapped) {
+          if (wrapped.message === error.message) continue;
+          throw wrapped;
+        }
+        throw new Error('Expected the native email module failure');
+      }
+      const output = await import(file);
+      if (Object.keys(output).length !== keys.length) throw new Error(name);
+      for (const key of keys) {
+        if (!(key in output) || !(key in native) || output[key] !== native[key])
+          throw new Error('Invalid native export ' + name + '.' + key);
+      }
     }
     const request = new globals.Request('https://example.test/path');
     if (await new globals.Response(request.url).text() !== request.url)
       throw new Error('Request/Response failed');
   }
 };`,
-    {
-      'cloudflare/workers.js': readFileSync(
-        join(dist, 'cloudflare/workers.js'),
-        'utf8',
-      ),
-      'globals.js': readFileSync(join(dist, 'globals.js'), 'utf8'),
-    },
+    modules,
   );
 };

@@ -6,6 +6,7 @@
 
 import type { API } from 'typescript/sync';
 import { analyze, type Entry } from './graph.ts';
+import { attribution } from './license.ts';
 import { options, validate } from './program.ts';
 
 export const projectAmbient = (
@@ -28,8 +29,14 @@ export const projectAmbient = (
   if (!surface.types.includes(scope)) throw new Error(`Missing ${scope}`);
   // Preserve overloads and documentation. Shadow globalThis so recursive
   // references in self and defaultView cannot reach the consumer's globals.
-  const text = `// Adapted by hostlib from ${source}
-${file.text}
+  const header = attribution(source);
+  // Preserve original line numbers without changing the consumer's lib set.
+  const original = file.text.replace(
+    /^[ \t]*\/\/\/[ \t]*<reference\s+lib=[^>]+\/>[ \t]*$/gm,
+    '',
+  );
+  const text = `${header}
+${original}
 interface HostBindings {
   readonly globalThis: Globals;
 ${surface.globals!.map((name) => `  readonly ${name}: typeof ${name};`).join('\n')}
@@ -45,9 +52,13 @@ export type { Globals, ${surface.types.join(', ')} };
   surface.exports.push('globals');
   return {
     path,
-    original: file.text,
+    original,
     text,
     surface,
-    projection: { statements: file.statements.length, headerLines: 1, scope },
+    projection: {
+      statements: file.statements.length,
+      headerLines: header.split('\n').length,
+      scope,
+    },
   };
 };

@@ -1,0 +1,106 @@
+/**
+ * @license
+ * Copyright 2026-present cueaz
+ * SPDX-License-Identifier: MIT
+ */
+
+import { readdirSync, readFileSync } from 'node:fs';
+import { resolve, sep } from 'node:path';
+import { isExternalModule } from 'typescript/ast/utils';
+import { API, SymbolFlags } from 'typescript/sync';
+import { expect, it } from 'vitest';
+import { banner } from '../tools/generator/license.ts';
+import { options, validate } from '../tools/generator/program.ts';
+
+const files = (dir: string) =>
+  readdirSync(dir, { recursive: true, withFileTypes: true })
+    .filter((file) => file.isFile())
+    .map((file) => resolve(file.parentPath, file.name));
+const packages = ['web', 'node', 'workerd'];
+const outputs = packages.flatMap((name) => files(`packages/${name}/dist`));
+
+it('marks maintained sources after any shebang', () => {
+  const sources = [
+    '.pnpmfile.mjs',
+    'pnpm-workspace.yaml',
+    'packages/cli/bin.js',
+    ...files('.github/workflows'),
+    ...files('test'),
+    ...files('tools/generator'),
+    'tools/dom/generate.ts',
+    'tools/generated.sh',
+  ];
+  for (const file of sources) {
+    if (!/\.(?:[cm]?[jt]s|sh|ya?ml)$/.test(file)) continue;
+    const expected = /\.(?:sh|ya?ml)$/.test(file)
+      ? '# Copyright 2026-present cueaz\n# SPDX-License-Identifier: MIT'
+      : banner();
+    const text = readFileSync(file, 'utf8').replace(/^#!.*\n/, '');
+    expect(text.startsWith(expected), file).toBe(true);
+  }
+});
+
+it('keeps upstream notices and marks generated code consistently', () => {
+  for (const file of outputs.filter((name) => /\.(?:js|cts|ts)$/.test(name))) {
+    const license =
+      file.endsWith('.js') ||
+      file.endsWith('.cts') ||
+      file.includes(`${sep}node${sep}`)
+        ? 'MIT'
+        : 'MIT AND Apache-2.0';
+    expect(readFileSync(file, 'utf8').startsWith(banner(license)), file).toBe(
+      true,
+    );
+  }
+  for (const path of [
+    'web/dist/dom',
+    'workerd/dist/workerd',
+    'node/dist/node',
+    'node/dist/node-docs',
+    'node/dist/undici',
+  ])
+    expect(readFileSync(`packages/${path}-LICENSE.txt`, 'utf8')).toMatch(
+      /Apache License|Permission is hereby granted/,
+    );
+});
+
+it('does not add ambient names, modules or standard libraries to an importing program', () => {
+  using api = new API();
+  const root = resolve('test/empty.mts');
+  const check = (files: string[], lib: string[]) => {
+    using program = api.createProgram([root, ...files], { ...options, lib });
+    validate(program);
+    const checker = program.getProject().checker;
+    const symbols = checker.getSymbolsInScope(
+      program.getSourceFile(root)!,
+      SymbolFlags.Type | SymbolFlags.Value | SymbolFlags.Namespace,
+    );
+    const libraries: string[] = [];
+    for (const path of program.getSourceFileNames()) {
+      const file = program.getSourceFile(path)!;
+      if (program.isSourceFileDefaultLibrary(file)) {
+        libraries.push(path);
+        continue;
+      }
+      expect(isExternalModule(file), path).toBe(true);
+      expect(file.libReferenceDirectives, path).toHaveLength(0);
+      expect(file.typeReferenceDirectives, path).toHaveLength(0);
+      expect(file.referencedFiles, path).toHaveLength(0);
+    }
+    return {
+      libraries: libraries.sort(),
+      symbols: symbols.map((s) => s.name).sort(),
+      modules: checker
+        .getAmbientModules()
+        .map((s) => s.name)
+        .sort(),
+    };
+  };
+  for (const name of packages) {
+    const lib = name === 'node' ? options.lib : ['es2024'];
+    const inputs = files(`packages/${name}/dist`).filter((p) =>
+      /\.d\.c?ts$/.test(p),
+    );
+    expect(check(inputs, lib), name).toEqual(check([], lib));
+  }
+}, 30000);

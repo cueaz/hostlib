@@ -1,5 +1,10 @@
+/**
+ * @license
+ * Copyright 2026-present cueaz
+ * SPDX-License-Identifier: MIT
+ */
+// Adapted by hostlib from undici-types@8.9.0. See the accompanying upstream license.
 import { AbortSignal, Buffer, Event, EventTarget, URL } from "../scope.cjs";
-// Adapted by hostlib from undici-types@8.9.0
 import type { Blob } from "../../buffer.cjs"
 import type { ReadableStream, WritableStream } from "../../stream/web.cjs"
 import type { MessagePort } from "../../worker_threads.cjs"

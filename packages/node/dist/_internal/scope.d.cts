@@ -1,5 +1,9 @@
-/// <reference lib="esnext.float16" />
-/// <reference lib="esnext.disposable" />
+/**
+ * @license
+ * Copyright 2026-present cueaz
+ * SPDX-License-Identifier: MIT
+ */
+// Adapted by hostlib from @types/node@26.6.11. See the accompanying upstream license.
 import "./globals.typedarray.cjs";
 import "../buffer.cjs";
 import "./web-globals/abortcontroller.cjs";
@@ -25,7 +29,6 @@ import "../stream.cjs";
 import "../timers.cjs";
 export type Error = globalThis.Error;
 declare const globalThis: typeof import("./scope.cjs") & { readonly globalThis: typeof globalThis };
-// Adapted by hostlib from @types/node@26.6.11
 export declare var global: typeof globalThis;
 export declare var process: NodeJS.Process;
 export interface ErrorConstructor {

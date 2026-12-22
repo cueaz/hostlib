@@ -21,6 +21,23 @@ package includes its declarations. Set `"types": []` in your TypeScript
 compiler options to opt out of automatically loading ambient type packages.
 Existing references to ambient Node types still apply.
 
+Include the ECMAScript types used by Node's declarations explicitly.
+For example, with TypeScript 7.1, use these compiler options.
+
+```json
+{
+  "compilerOptions": {
+    "module": "NodeNext",
+    "lib": ["ES2025", "ESNext.Disposable"],
+    "types": [],
+    "strict": true
+  }
+}
+```
+
+This covers `Float16Array` and the disposal protocols used by file handles.
+The package leaves your choice of standard libraries intact.
+
 ## Usage
 
 ### Import a built-in
@@ -80,3 +97,8 @@ your Node version, platform and flags before using experimental APIs.
 Keep related types and values together. File handles and streams typed by
 a separate copy of `@types/node` can carry different unique symbols even
 when their runtime objects are identical.
+
+## Versions
+
+The package follows its own release cycle. See `dist/versions.json` in the
+installed package for the exact inputs used to generate its declarations.

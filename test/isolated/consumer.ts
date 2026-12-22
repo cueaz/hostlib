@@ -11,8 +11,8 @@ import {
   type Request as PageRequest,
   globals as page,
   type RequestInit,
-} from '@hostlib/web/window';
-import { globals as worker } from '@hostlib/web/worker';
+} from '@hostlib/web/globals/window';
+import { globals as worker } from '@hostlib/web/globals/worker';
 
 const options: RequestInit = { method: 'GET' };
 const request: PageRequest = new page.Request('/', options);
@@ -38,7 +38,7 @@ worker.self.document;
 // @ts-expect-error No Node API on window.
 page.document.defaultView?.process;
 // @ts-expect-error Native constructor is on globals, not the ESM namespace.
-(await import('@hostlib/web/window')).Request;
+(await import('@hostlib/web/globals/window')).Request;
 // @ts-expect-error Unknown encoding.
 await readFile('hello.txt', 'unknown');
 
@@ -56,10 +56,10 @@ if (Buffer.isBuffer(candidate)) {
 Buffer.from('text').buffer satisfies ArrayBuffer;
 (await readFile('hello.txt')).buffer satisfies ArrayBuffer;
 
-import { globals as audio } from '@hostlib/web/audio-worklet';
-import { globals as dedicated } from '@hostlib/web/dedicated-worker';
-import { globals as service } from '@hostlib/web/service-worker';
-import { globals as shared } from '@hostlib/web/shared-worker';
+import { globals as audio } from '@hostlib/web/globals/audio-worklet';
+import { globals as dedicated } from '@hostlib/web/globals/dedicated-worker';
+import { globals as service } from '@hostlib/web/globals/service-worker';
+import { globals as shared } from '@hostlib/web/globals/shared-worker';
 import { WorkerEntrypoint } from '@hostlib/workerd/cloudflare/workers';
 import { globals as cf, type ExportedHandler } from '@hostlib/workerd/globals';
 
@@ -78,7 +78,7 @@ audio.registerProcessor(
 dedicated.clients;
 
 // @ts-expect-error Dedicated workers exclude service-worker-only types.
-export type { ServiceWorkerGlobalScope } from '@hostlib/web/dedicated-worker';
+export type { ServiceWorkerGlobalScope } from '@hostlib/web/globals/dedicated-worker';
 
 // @ts-expect-error Shared workers use ports.
 shared.postMessage('wrong');
@@ -155,3 +155,25 @@ await import('@hostlib/node/_internal/scope');
 
 // @ts-expect-error The globals facade only exports a named runtime binding.
 (await import('@hostlib/node/globals')).default;
+
+import type { AssetModule } from '@hostlib/workerd/assets';
+import { retryable } from '@hostlib/workerd/cloudflare/durable-objects';
+import { EmailMessage } from '@hostlib/workerd/cloudflare/email';
+import { httpServerHandler } from '@hostlib/workerd/cloudflare/node';
+import type { Pipeline } from '@hostlib/workerd/cloudflare/pipelines';
+import { connect } from '@hostlib/workerd/cloudflare/sockets';
+import { NonRetryableError } from '@hostlib/workerd/cloudflare/workflows';
+
+declare const assets: AssetModule;
+declare const records: Pipeline<{ id: string }>;
+assets.onRequest;
+retryable(() => {});
+new EmailMessage('from@example.test', 'to@example.test', 'hello');
+httpServerHandler({ port: 8080 });
+await records.send([{ id: '1' }]);
+connect({ hostname: 'example.test', port: 443 }).close();
+new NonRetryableError('invalid input');
+// @ts-expect-error Asset patterns belong to the deployment's module loader.
+await import('assets:example');
+// @ts-expect-error Native Cloudflare module declarations stay private.
+await import('cloudflare:sockets');

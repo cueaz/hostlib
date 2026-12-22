@@ -1,5 +1,10 @@
+/**
+ * @license
+ * Copyright 2026-present cueaz
+ * SPDX-License-Identifier: MIT
+ */
+// Adapted by hostlib from @types/node@26.6.11. See the accompanying upstream license.
 import { Request, Response } from "./_internal/scope.cjs";
-// Adapted by hostlib from @types/node@26.6.11
 import * as http from "./http.cjs";
 import { Duplex } from "./stream.cjs";
 import * as tls from "./tls.cjs";

@@ -1,5 +1,10 @@
+/**
+ * @license
+ * Copyright 2026-present cueaz
+ * SPDX-License-Identifier: MIT
+ */
+// Adapted by hostlib from undici-types@8.9.0. See the accompanying upstream license.
 import { Buffer, URLSearchParams } from "../scope.cjs";
-// Adapted by hostlib from undici-types@8.9.0
 import MockAgent from "./mock-agent.cjs"
 declare class SnapshotRecorder {
   constructor (options?: SnapshotRecorder.Options)
