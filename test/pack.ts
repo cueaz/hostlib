@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: MIT
  */
 
-import { deepStrictEqual, match, ok } from 'node:assert';
+import { deepStrictEqual, match, ok, throws } from 'node:assert';
 import { execFileSync } from 'node:child_process';
 import {
   copyFileSync,
@@ -21,6 +21,8 @@ import { hostNames } from '../tools/generator/hosts.ts';
 import { verifyWorker } from '../tools/generator/workerd.ts';
 import { verifyNodePackage } from './node-modules.ts';
 
+const directory = (name: string) =>
+  name === 'cli' ? 'apps/cli' : `packages/${name}`;
 const packages = [...hostNames, 'cli'];
 const packageName = (name: string) =>
   name === 'cli' ? 'hostlib' : `@hostlib/${name}`;
@@ -32,7 +34,7 @@ const files = (dir: string) =>
 const snapshot = () =>
   new Map(
     packages
-      .flatMap((name) => files(`packages/${name}/dist`))
+      .flatMap((name) => files(`${directory(name)}/dist`))
       .map((file) => [file, readFileSync(file)]),
   );
 const compare = (baseline: Map<string, Buffer>) => {
@@ -108,8 +110,8 @@ for (const name of packages) {
     'LICENSE',
     'README.md',
     'package.json',
-    ...files(`packages/${name}/dist`).map((file) =>
-      file.slice(`packages/${name}/`.length),
+    ...files(`${directory(name)}/dist`).map((file) =>
+      file.slice(`${directory(name)}/`.length),
     ),
   ];
   deepStrictEqual(
@@ -212,8 +214,78 @@ const run = (...args: string[]) =>
   execFileSync(cli, args, {
     cwd,
     encoding: 'utf8',
+    stdio: 'pipe',
     maxBuffer: 32 * 1024 * 1024,
   });
+const config = join(cwd, 'hostlib.json');
+writeFileSync(config, JSON.stringify({ host: 'node', version: 22 }));
+run('generate');
+run('check');
+throws(() => run('check', 'node', '--version', '24'), /Stale output/);
+run('generate', 'node', '--version', '24');
+run('check', 'node', '--version', '24');
+throws(() => run('generate', 'node', '--version', '23'), /Unsupported Node/);
+for (const op of ['generate', 'check'])
+  run(op, 'web', '--profile', 'service-worker');
+for (const host of ['node', 'web'])
+  symlinkSync(
+    join(cwd, 'hostlib', host),
+    join(cwd, 'node_modules', `local-${host}-api`),
+    'dir',
+  );
+const snapshotFile = join(cwd, 'snapshot.mts');
+writeFileSync(
+  snapshotFile,
+  `import { globals as worker } from 'local-web-api/globals';
+import { globals as node } from 'local-node-api/globals';
+import { mkdtempDisposableSync } from 'local-node-api/fs';
+worker.clients.claim();
+node.process.getBuiltinModule('fs').mkdtempDisposableSync satisfies typeof mkdtempDisposableSync;
+// @ts-expect-error A service worker cannot access a page.
+worker.document;
+// @ts-expect-error The snapshot must leave globals isolated.
+process.exit();
+`,
+);
+execFileSync(
+  'tsc',
+  [
+    '--ignoreConfig',
+    '--module',
+    'nodenext',
+    '--target',
+    'es2024',
+    '--lib',
+    'es2025,esnext.disposable',
+    '--strict',
+    '--skipLibCheck',
+    'false',
+    '--noEmit',
+    snapshotFile,
+  ],
+  { cwd, stdio: 'inherit' },
+);
+execFileSync(
+  process.execPath,
+  [
+    '--input-type=module',
+    '-e',
+    `
+import { strictEqual } from 'node:assert';
+import { readFile } from 'local-node-api/fs/promises';
+import { readFile as native } from 'node:fs/promises';
+import { globals } from 'local-web-api/globals';
+strictEqual(readFile,native);
+strictEqual(globals,globalThis);
+`,
+  ],
+  { cwd, stdio: 'inherit' },
+);
+const edit = join(cwd, 'hostlib/web/local.txt');
+writeFileSync(edit, 'keep');
+for (const op of ['generate', 'check'])
+  throws(() => run(op, 'web'), /Modified output/);
+deepStrictEqual(readFileSync(edit, 'utf8'), 'keep');
 const report = join(cwd, 'coverage.json');
 writeFileSync(report, run('coverage'));
 deepStrictEqual(JSON.parse(run('compare', report)), {
@@ -232,7 +304,10 @@ for (const [folder, args] of [
   ['dated', ['--date', '2025-05-01', '--flag', 'nodejs_compat']],
   ['experimental', ['--experimental']],
 ] as const) {
-  run('workerd', ...args, '--out', folder);
+  if (folder === 'dated')
+    for (const op of ['generate', 'check'])
+      run(op, 'workerd', ...args, '--out', folder);
+  else run('workerd', ...args, '--out', folder);
   const base = join(cwd, folder);
   const fixture = join(cwd, `${folder}.mts`);
   writeFileSync(

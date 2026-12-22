@@ -36,9 +36,9 @@ jobs:
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
         run: |
-          if git cat-file -e "$BASE:packages/cli/dist/coverage.json"; then
-            git show "$BASE:packages/cli/dist/coverage.json" > "$RUNNER_TEMP/base.json"
-            node packages/cli/dist/bin.js compare "$RUNNER_TEMP/base.json" > "$RUNNER_TEMP/api.json"
+          if git cat-file -e "$BASE:apps/cli/dist/coverage.json"; then
+            git show "$BASE:apps/cli/dist/coverage.json" > "$RUNNER_TEMP/base.json"
+            node apps/cli/dist/bin.js compare "$RUNNER_TEMP/base.json" > "$RUNNER_TEMP/api.json"
             cat "$RUNNER_TEMP/api.json"
             jq -r 'to_entries[] | "\(.key) → \(.value | length)  "' "$RUNNER_TEMP/api.json" >> "$GITHUB_STEP_SUMMARY"
           fi
@@ -46,6 +46,11 @@ jobs:
         env:
           HOSTLIB_CANDIDATES: ${{ runner.temp }}/candidates
       - run: bash test/release.sh "$RUNNER_TEMP/candidates"
+      - run: node test/node-runtime.mjs v24/
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+      - run: node test/node-runtime.mjs v22/
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '26.15.1'

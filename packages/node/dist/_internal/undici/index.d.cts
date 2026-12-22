@@ -4,7 +4,7 @@
  * Copyright (c) Matteo Collina and Undici contributors
  * Modifications Copyright 2026-present cueaz
  * SPDX-License-Identifier: MIT
- * See dist/undici-LICENSE.txt in the package.
+ * See undici-LICENSE.txt in the package.
  */
 import { FormData, Headers, Request, Response, fetch } from "../scope.cjs";
 import Dispatcher from "./dispatcher.cjs"

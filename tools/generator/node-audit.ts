@@ -13,9 +13,11 @@ import {
   isStringLiteral,
   isVariableStatement,
 } from 'typescript/ast/is';
+import { isExternalModule } from 'typescript/ast/utils';
 import type { API, Program } from 'typescript/sync';
 import type { Entry } from './graph.ts';
 import { append, record } from './inventory.ts';
+import { forwarders, polyfill, repeatedGlobal } from './node-source.ts';
 
 // Match each input unit to the tail of its emitted file. The only permitted
 // additions before that range are adapter imports and the private scope.
@@ -26,6 +28,7 @@ export const auditNodeFiles = (
   nodeRoot: string,
   undiciRoot: string,
 ) => {
+  const aliases = forwarders(program);
   const checker = program.getProject().checker;
   const modules = new Map(
     checker.getAmbientModules().map((m) => [JSON.parse(m.name) as string, m]),
@@ -51,20 +54,41 @@ export const auditNodeFiles = (
       .slice((undici ? undiciRoot : nodeRoot).length + 1)
       .replace(/\.d\.ts$/, '');
     for (const s of file.statements) {
+      if (!isExternalModule(file) && repeatedGlobal(program, s)) {
+        record(
+          items,
+          `duplicate:${s.getText()}`,
+          'aliased',
+          [s],
+          'global augmentation',
+        );
+        continue;
+      }
+      if (!undici && polyfill(relative, s)) {
+        record(
+          items,
+          `compatibility:${s.getText()}`,
+          'excluded',
+          [s],
+          'ESNext intrinsic',
+        );
+        continue;
+      }
       if (isModuleDeclaration(s) && isStringLiteral(s.name)) {
         const id = s.name.text;
         if (!s.body || !isModuleBlock(s.body))
           throw new Error(`Unsupported module ${id}`);
-        if (id.startsWith('node:')) add(id.slice(5), s.body.statements);
+        if (!aliases.has(id)) add(id.replace(/^node:/, ''), s.body.statements);
         else {
-          deepStrictEqual(names(id), names(`node:${id}`), `Alias drift: ${id}`);
-          record(items, `module:${id}`, 'aliased', [s], `node:${id}`);
+          const other = id.startsWith('node:') ? id.slice(5) : `node:${id}`;
+          deepStrictEqual(names(id), names(other), `Alias drift: ${id}`);
+          record(items, `module:${id}`, 'aliased', [s], other);
         }
       } else
         add(
           undici
             ? `_internal/undici/${relative}`
-            : relative === 'globals'
+            : !isExternalModule(file)
               ? '_internal/scope'
               : `_internal/${relative}`,
           [s],
@@ -80,7 +104,7 @@ export const auditNodeFiles = (
       )
       .replace(/^(?:export\s+)?(?:declare\s+)?/, '')
       .replace(
-        /(\bfrom\s+|\bimport\s+|\b(?:import|require)\s*\(\s*)["'][^"']+["']/g,
+        /(\bfrom\s*|\bimport\s+|\b(?:import|require)\s*\(\s*)["'][^"']+["']/g,
         '$1<module>',
       );
   for (const [key, statements] of files) {

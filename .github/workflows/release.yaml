@@ -33,7 +33,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           RESUME: ${{ inputs.release_id }}
-          CLI: ${{ steps.release.outputs['packages/cli--id'] }}
+          CLI: ${{ steps.release.outputs['apps/cli--id'] }}
           NODE: ${{ steps.release.outputs['packages/node--id'] }}
           WEB: ${{ steps.release.outputs['packages/web--id'] }}
           WORKERD: ${{ steps.release.outputs['packages/workerd--id'] }}
@@ -68,7 +68,7 @@ jobs:
               '. + [{$id,$key,$name,$sha,$version,$tag}]' <<< "$plan")
           done
           if [[ "$GITHUB_EVENT_NAME" == push ]]; then
-            jq -e --argjson paths "$PATHS" '([.[] | "packages/" + .key] | sort) == ($paths | sort)' <<< "$plan"
+            jq -e --argjson paths "$PATHS" '([.[] | if .key=="cli" then "apps/cli" else "packages/" + .key end] | sort) == ($paths | sort)' <<< "$plan"
           else
             jq -e 'length == 1' <<< "$plan"
           fi
@@ -133,7 +133,7 @@ jobs:
           tar -xOf "$archive" package/package.json |
             jq -e '.name == env.NAME and .version == env.VERSION and (has("scripts") | not) and
               .publishConfig == {"access":"public"} and (.private != true) and
-              .repository.directory == ("packages/" + env.KEY) and
+              .repository.directory == (if env.KEY=="cli" then "apps/cli" else "packages/" + env.KEY end) and
               .repository.url == ("git+https://github.com/" + env.GITHUB_REPOSITORY + ".git")'
           integrity="sha512-$(openssl dgst -sha512 -binary "$archive" | openssl base64 -A)"
           base="https://registry.npmjs.org/$NAME"

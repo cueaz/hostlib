@@ -4,7 +4,7 @@
  * Copyright (c) Microsoft Corporation.
  * Modifications Copyright 2026-present cueaz
  * SPDX-License-Identifier: MIT
- * See dist/node-LICENSE.txt and dist/node-docs-LICENSE.txt in the package.
+ * See node-LICENSE.txt and node-docs-LICENSE.txt in the package.
  */
 /**
      * The `punycode.decode()` method converts a [Punycode](https://tools.ietf.org/html/rfc3492) string of ASCII-only

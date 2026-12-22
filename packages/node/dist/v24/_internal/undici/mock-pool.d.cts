@@ -1,0 +1,32 @@
+/**
+ * @license
+ * Adapted from undici-types@7.24.6
+ * Copyright (c) Matteo Collina and Undici contributors
+ * Modifications Copyright 2026-present cueaz
+ * SPDX-License-Identifier: MIT
+ * See undici-LICENSE.txt in the package.
+ */
+import Pool from "./pool.cjs"
+import MockAgent from "./mock-agent.cjs"
+import { Interceptable, MockInterceptor } from "./mock-interceptor.cjs"
+import Dispatcher from "./dispatcher.cjs"
+export default MockPool
+/** MockPool extends the Pool API and allows one to mock requests. */
+declare class MockPool extends Pool implements Interceptable {
+  constructor (origin: string, options: MockPool.Options)
+  /** Intercepts any matching requests that use the same origin as this mock pool. */
+  intercept (options: MockInterceptor.Options): MockInterceptor
+  /** Dispatches a mocked request. */
+  dispatch (options: Dispatcher.DispatchOptions, handlers: Dispatcher.DispatchHandler): boolean
+  /** Closes the mock pool and gracefully waits for enqueued requests to complete. */
+  close (): Promise<void>
+  /** Clean up all the prepared mocks. */
+  cleanMocks (): void
+}
+declare namespace MockPool {
+  /** MockPool options. */
+  export interface Options extends Pool.Options {
+    /** The agent to associate this MockPool with. */
+    agent: MockAgent;
+  }
+}

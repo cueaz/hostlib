@@ -4,7 +4,7 @@
  * Copyright (c) Microsoft Corporation.
  * Modifications Copyright 2026-present cueaz
  * SPDX-License-Identifier: MIT
- * See dist/node-LICENSE.txt and dist/node-docs-LICENSE.txt in the package.
+ * See node-LICENSE.txt and node-docs-LICENSE.txt in the package.
  */
 import "./globals.typedarray.cjs";
 import "../buffer.cjs";
@@ -32,7 +32,6 @@ import "../timers.cjs";
 export type Error = globalThis.Error;
 declare const globalThis: typeof import("./scope.cjs") & { readonly globalThis: typeof globalThis };
 export declare var global: typeof globalThis;
-export declare var process: NodeJS.Process;
 export interface ErrorConstructor {
     /**
      * Creates a `.stack` property on `targetObject`, which when accessed returns

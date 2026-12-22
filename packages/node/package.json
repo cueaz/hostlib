@@ -22,6 +22,16 @@
     "./*": {
       "types": "./dist/*.d.cts",
       "default": "./dist/*.js"
+    },
+    "./v22/_internal/*": null,
+    "./v22/globals": {
+      "types": "./dist/v22/globals.d.ts",
+      "default": "./dist/v22/globals.js"
+    },
+    "./v24/_internal/*": null,
+    "./v24/globals": {
+      "types": "./dist/v24/globals.d.ts",
+      "default": "./dist/v24/globals.js"
     }
   },
   "files": [

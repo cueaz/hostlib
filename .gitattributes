@@ -1,4 +1,7 @@
 * text=auto eol=lf
+apps/*/dist/** linguist-generated=true -text
 packages/*/dist/** linguist-generated=true -text
 # Preserve the verbatim upstream license, including its original spacing.
 packages/web/dist/dom-LICENSE.txt whitespace=-blank-at-eol
+# Keep upstream Undici JSDoc byte-for-byte for the source comparison.
+packages/node/dist/v22/_internal/undici/*.d.cts whitespace=-blank-at-eol

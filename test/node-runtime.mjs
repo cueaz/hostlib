@@ -8,9 +8,16 @@ import { deepStrictEqual, ok, rejects, strictEqual } from 'node:assert';
 import { readdirSync } from 'node:fs';
 import { isBuiltin } from 'node:module';
 
-const directory = new URL('./', import.meta.resolve('@hostlib/node/globals'));
+const prefix = process.argv[2] ?? '';
+const directory = new URL(
+  './',
+  import.meta.resolve(`@hostlib/node/${prefix}globals`),
+);
 const names = readdirSync(directory, { recursive: true })
-  .filter((file) => file.endsWith('.js') && file !== 'globals.js')
+  .filter(
+    (file) =>
+      file.endsWith('.js') && file !== 'globals.js' && !/^v\d+[\\/]/.test(file),
+  )
   .map((file) => file.slice(0, -3).replaceAll('\\', '/'))
   .sort();
 
@@ -19,7 +26,7 @@ let count = 0;
 const unavailable = [];
 for (const name of names) {
   const id = `node:${name}`;
-  const path = `@hostlib/node/${name}`;
+  const path = `@hostlib/node/${prefix}${name}`;
   if (!isBuiltin(id)) {
     const error = { code: 'ERR_UNKNOWN_BUILTIN_MODULE' };
     await rejects(import(id), error);

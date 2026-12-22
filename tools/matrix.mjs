@@ -57,11 +57,11 @@ const metadata = JSON.parse(
 );
 for (const [name, value] of Object.entries(cases[host]))
   strictEqual(metadata.inputs[name], value);
-const snapshot = 'packages/cli/dist/coverage.json';
+const snapshot = 'apps/cli/dist/coverage.json';
 const diff = JSON.parse(
   execFileSync(
     process.execPath,
-    ['packages/cli/dist/bin.js', 'compare', snapshot, resolve(snapshot)],
+    ['apps/cli/dist/bin.js', 'compare', snapshot, resolve(snapshot)],
     { cwd, encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 },
   ),
 );

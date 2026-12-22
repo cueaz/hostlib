@@ -12,6 +12,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   renameSync,
   rmSync,
   writeFileSync,
@@ -122,17 +123,14 @@ const compileCli = (dir: string) => {
       join(packages, '..'),
       '--noUncheckedIndexedAccess',
       '--exactOptionalPropertyTypes',
-      join(packages, 'cli/src/bin.ts'),
+      join(packages, '../apps/cli/src/bin.ts'),
       fileURLToPath(new URL('./profile.ts', import.meta.url)),
     ],
     { stdio: 'inherit' },
   );
   renameSync(join(build, 'tools/generator'), output);
-  for (const name of ['api.js', 'bin.js'])
-    renameSync(
-      join(build, 'packages/cli/src', name),
-      join(dir, 'cli/dist', name),
-    );
+  for (const name of readdirSync(join(build, 'apps/cli/src')))
+    renameSync(join(build, 'apps/cli/src', name), join(dir, 'cli/dist', name));
   chmodSync(join(dir, 'cli/dist/bin.js'), 0o755);
   copyFileSync(hosts.workerd.license, join(output, hosts.workerd.notice));
 };
@@ -163,6 +161,12 @@ const stage = async (api: API, dir: string, entries: Entry[]) => {
     );
     const outputs = Object.entries(pkg.exports).flatMap(([pattern, output]) => {
       if (!output) return [];
+      if (
+        host === 'node' &&
+        /^\.\/v\d+\/globals$/.test(pattern) &&
+        !byPath.has(host + pattern.slice(1))
+      )
+        return [];
       if (!pattern.endsWith('/*')) return [{ key: pattern, output }];
       const prefix = pattern.slice(0, -1);
       const root = host + prefix.slice(1);
@@ -195,7 +199,7 @@ const stage = async (api: API, dir: string, entries: Entry[]) => {
       await emitRuntime(files, entry, js);
       write(types, entry.text);
       for (const [name, content] of entry.support ?? [])
-        write(join(dir, host, 'dist', name), content);
+        write(join(dirname(types), name), content);
       const specifier = JSON.stringify(
         `./${host}/${output.types.slice(2).replace(/\.d\.(c?)ts$/, '.$1js')}`,
       );
@@ -248,13 +252,17 @@ export const emit = async (
   root = packages,
 ) => {
   const dir = mkdtempSync(join(root, '.stage-'));
-  const changed: string[] = [];
+  const destination = (target: PackageName) =>
+    target === 'cli' && root === packages
+      ? join(root, '../apps/cli/dist')
+      : join(root, target, 'dist');
+  const changed: PackageName[] = [];
   let preserveBackup = false;
   try {
     await stage(api, dir, entries);
     if (targets.includes('cli')) compileCli(dir);
     for (const target of targets) {
-      const dest = join(root, target, 'dist');
+      const dest = destination(target);
       const backup = join(dir, `old-${target}`);
       if (existsSync(dest)) renameSync(dest, backup);
       changed.push(target);
@@ -263,7 +271,7 @@ export const emit = async (
   } catch (error) {
     preserveBackup = true;
     for (const target of changed.reverse()) {
-      const dest = join(root, target, 'dist');
+      const dest = destination(target);
       if (existsSync(dest)) renameSync(dest, join(dir, target, 'dist'));
       const backup = join(dir, `old-${target}`);
       if (existsSync(backup)) renameSync(backup, dest);

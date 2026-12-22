@@ -19,12 +19,11 @@ import { auditNodeFiles } from './node-audit.ts';
 import { bindingShape, nodeBindings, resolveSymbol } from './node-bindings.ts';
 import {
   collectNode,
+  current,
   local,
-  node,
-  nodeHeader,
+  nodeSource,
   renderNode,
   scope,
-  undici,
 } from './node-source.ts';
 import { options, validate } from './program.ts';
 
@@ -37,8 +36,8 @@ const commonJS = new Set([
   '__filename',
   '__dirname',
 ]);
-const newSurface = (): Surface => ({
-  source: node.source,
+const newSurface = (source: string): Surface => ({
+  source,
   types: [],
   exports: [],
   aliases: Object.create(null),
@@ -47,11 +46,15 @@ const newSurface = (): Surface => ({
   origins: Object.create(null),
 });
 
-export const projectNode = (api: API): Entry[] => {
-  using program = api.createProgram([node.index], options);
+export const projectNode = (api: API, source = current): Entry[] => {
+  const { node, undici, nodeHeader } = source;
+  using program = api.createProgram([node.index], {
+    ...options,
+    typeRoots: [join(node.root, '..')],
+  });
   validate(program);
   const checker = program.getProject().checker;
-  const input = collectNode(program);
+  const input = collectNode(program, source);
   const modules = new Map<string, readonly HostSymbol[]>();
   const bare: string[] = [];
   for (const symbol of checker.getAmbientModules()) {
@@ -112,7 +115,7 @@ export const projectNode = (api: API): Entry[] => {
   };
   for (const key of [...modules.keys()].sort()) {
     const bindings = modules.get(key)!;
-    const surface = newSurface();
+    const surface = newSurface(node.source);
     for (const symbol of bindings) record(surface, key, symbol);
     surface.exports.sort();
     surface.types.sort();
@@ -127,8 +130,9 @@ export const projectNode = (api: API): Entry[] => {
     });
   }
 
-  const globals = newSurface();
+  const globals = newSurface(node.source);
   for (const name of [...input.globals].sort()) {
+    if (name.startsWith('_') && !commonJS.has(name)) continue;
     const symbol = checker.resolveName(
       name,
       SymbolFlags.Type | SymbolFlags.Namespace | SymbolFlags.Value,
@@ -232,5 +236,37 @@ export declare const globals: Globals;
     }
   }
   auditNodeFiles(api, program, entries, node.root, undici.root);
+  return entries;
+};
+
+export const lines = [22, 24] as const;
+export const lineSource = (line: number) => {
+  const source = nodeSource(`node${line}`);
+  if (!source.node.version.startsWith(`${line}.`))
+    throw new Error(`Unexpected Node major ${source.node.version}`);
+  return source;
+};
+export const projectNodeLines = (api: API) => {
+  const entries = projectNode(api);
+  for (const line of lines) {
+    const source = lineSource(line);
+    const qualify = (path: string) => path.replace(/^node\//, `node/v${line}/`);
+    for (const entry of projectNode(api, source)) {
+      entry.path = qualify(entry.path);
+      const { surface } = entry;
+      for (const mapping of [surface.aliases, surface.globalTargets])
+        for (const [name, path] of Object.entries(mapping))
+          mapping[name] = qualify(path);
+      for (const record of Object.values(surface.declarations))
+        record.dependencies = record.dependencies.map(qualify);
+      for (const item of Object.values(entry.inventory!))
+        if (item.reason) item.reason = qualify(item.reason);
+      entry.support?.set(
+        'node-LICENSE.txt',
+        readFileSync(join(source.node.root, 'LICENSE'), 'utf8'),
+      );
+      entries.push(entry);
+    }
+  }
   return entries;
 };

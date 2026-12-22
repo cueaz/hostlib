@@ -8,7 +8,7 @@
   "initial-version": "0.1.0",
   "bump-minor-pre-major": true,
   "packages": {
-    "packages/cli": {
+    "apps/cli": {
       "component": "hostlib"
     },
     "packages/node": {
@@ -21,7 +21,7 @@
         },
         {
           "type": "json",
-          "path": "/packages/cli/dist/versions.json",
+          "path": "/apps/cli/dist/versions.json",
           "jsonpath": "$['@hostlib/node'].version"
         }
       ]
@@ -36,7 +36,7 @@
         },
         {
           "type": "json",
-          "path": "/packages/cli/dist/versions.json",
+          "path": "/apps/cli/dist/versions.json",
           "jsonpath": "$['@hostlib/web'].version"
         }
       ]
@@ -51,7 +51,7 @@
         },
         {
           "type": "json",
-          "path": "/packages/cli/dist/versions.json",
+          "path": "/apps/cli/dist/versions.json",
           "jsonpath": "$['@hostlib/workerd'].version"
         }
       ]

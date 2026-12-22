@@ -4,7 +4,7 @@
  * Copyright (c) Matteo Collina and Undici contributors
  * Modifications Copyright 2026-present cueaz
  * SPDX-License-Identifier: MIT
- * See dist/undici-LICENSE.txt in the package.
+ * See undici-LICENSE.txt in the package.
  */
 import { Buffer, URLSearchParams } from "../scope.cjs";
 import MockAgent from "./mock-agent.cjs"

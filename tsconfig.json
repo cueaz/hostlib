@@ -7,7 +7,7 @@
     "allowImportingTsExtensions": true
   },
   "include": [
-    "packages/cli/src/*.ts",
+    "apps/cli/src/*.ts",
     "packages/node/package.json",
     "packages/web/package.json",
     "packages/workerd/package.json",

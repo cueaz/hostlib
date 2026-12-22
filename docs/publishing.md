@@ -4,7 +4,7 @@ The private workspace has four independent npm releases.
 
 | Directory | npm name | Git tag example | Candidate |
 | --- | --- | --- | --- |
-| packages/cli | hostlib | hostlib-v0.1.0 | cli.tgz |
+| apps/cli | hostlib | hostlib-v0.1.0 | cli.tgz |
 | packages/web | @hostlib/web | web-v0.1.0 | web.tgz |
 | packages/node | @hostlib/node | node-v0.1.0 | node.tgz |
 | packages/workerd | @hostlib/workerd | workerd-v0.1.0 | workerd.tgz |

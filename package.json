@@ -12,13 +12,15 @@
     "format": "biome check --write",
     "test": "pnpm run check && vitest run && bash test/generated.sh",
     "test:pack": "node test/pack.ts",
-    "hostlib": "node packages/cli/dist/bin.js",
+    "hostlib": "node apps/cli/dist/bin.js",
     "check:generated": "pnpm build && bash tools/generated.sh check"
   },
   "devDependencies": {
     "@biomejs/biome": "catalog:",
     "@cloudflare/workers-types": "catalog:",
     "@tsconfig/bases": "catalog:",
+    "node22": "catalog:",
+    "node24": "catalog:",
     "@types/node": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:",

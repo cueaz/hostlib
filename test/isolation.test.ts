@@ -23,7 +23,7 @@ it('marks maintained sources after any shebang', () => {
   const sources = [
     '.pnpmfile.mjs',
     'tools/matrix.mjs',
-    ...files('packages/cli/src'),
+    ...files('apps/cli/src'),
     ...files('test'),
     ...files('tools/generator'),
     'tools/dom/generate.ts',
@@ -55,12 +55,13 @@ it('keeps upstream notices and marks generated code consistently', () => {
       const dependency = file.includes(`${sep}undici${sep}`)
         ? 'undici'
         : 'node';
-      const notice = `dist/${dependency}-LICENSE.txt`;
+      const line = file.replaceAll(sep, '/').match(/dist\/(v\d+\/)/)?.[1] ?? '';
+      const notice = `dist/${line}${dependency}-LICENSE.txt`;
       const copyright = readFileSync(`packages/node/${notice}`, 'utf8').match(
         /Copyright .+/,
       )![0];
       expect(header, file).toContain(copyright);
-      expect(header, file).toContain(notice);
+      expect(header, file).toContain(`${dependency}-LICENSE.txt`);
       expect(header, file).toContain('SPDX-License-Identifier: MIT\n');
     } else {
       expect(header, file).toContain(

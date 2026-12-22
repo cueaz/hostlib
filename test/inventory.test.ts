@@ -21,11 +21,11 @@ import {
 } from '../tools/generator/workerd.ts';
 
 const read = (path: string) => JSON.parse(readFileSync(path, 'utf8'));
-const snapshot = 'packages/cli/dist/coverage.json';
+const snapshot = 'apps/cli/dist/coverage.json';
 it('requires explicit review of every change to the standard exclusions', () => {
   const profiles: Record<string, Inventory> = read(snapshot).profiles;
   expect(Object.keys(profiles).sort()).toEqual(
-    Object.keys(read('packages/cli/dist/manifest.json')).sort(),
+    Object.keys(read('apps/cli/dist/manifest.json')).sort(),
   );
   const exclusions: Record<string, string[]> = {};
   for (const [path, items] of Object.entries(profiles)) {
@@ -35,7 +35,7 @@ it('requires explicit review of every change to the standard exclusions', () => 
     for (const key of missing) expect(items[key]!.reason).toBeTruthy();
     if (missing.length) exclusions[path] = missing;
   }
-  expect(exclusions).toEqual(read('tools/contracts/workerd-exclusions.json'));
+  expect(exclusions).toEqual(read('tools/contracts/exclusions.json'));
 });
 
 it('detects omitted worker bindings even when the transformed module is internally consistent', () => {
@@ -107,13 +107,9 @@ it('compares overload signatures, additions, removals and exclusions while ignor
   before.profiles['workerd/globals']['global:onmessage'].status = 'emitted';
   writeFileSync(file, JSON.stringify(before));
   const result = JSON.parse(
-    execFileSync(
-      process.execPath,
-      ['packages/cli/dist/bin.js', 'compare', file],
-      {
-        encoding: 'utf8',
-      },
-    ),
+    execFileSync(process.execPath, ['apps/cli/dist/bin.js', 'compare', file], {
+      encoding: 'utf8',
+    }),
   );
   expect(result.added).toEqual(['node/fs/promises#value:writeFile']);
   expect(result.removed).toEqual([

@@ -4,7 +4,7 @@
  * Copyright (c) Microsoft Corporation.
  * Modifications Copyright 2026-present cueaz
  * SPDX-License-Identifier: MIT
- * See dist/node-LICENSE.txt and dist/node-docs-LICENSE.txt in the package.
+ * See node-LICENSE.txt and node-docs-LICENSE.txt in the package.
  */
 import { NodeJS, module, process } from "./_internal/scope.cjs";
 import { Control, MessageOptions, SendHandle } from "./child_process.cjs";

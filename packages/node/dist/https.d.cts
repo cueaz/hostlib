@@ -4,7 +4,7 @@
  * Copyright (c) Microsoft Corporation.
  * Modifications Copyright 2026-present cueaz
  * SPDX-License-Identifier: MIT
- * See dist/node-LICENSE.txt and dist/node-docs-LICENSE.txt in the package.
+ * See node-LICENSE.txt and node-docs-LICENSE.txt in the package.
  */
 import { Request, Response } from "./_internal/scope.cjs";
 import * as http from "./http.cjs";

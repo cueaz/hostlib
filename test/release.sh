@@ -23,7 +23,7 @@ export GITHUB_REPOSITORY GITHUB_RUN_ID=1 GITHUB_RUN_ATTEMPT=1
 export SHA=1234567890123456789012345678901234567890
 export GITHUB_EVENT_NAME=push GITHUB_SHA=$SHA GITHUB_OUTPUT=outputs
 export CLI=1 NODE=2 WEB=3 WORKERD=4 RESUME=
-export PATHS='["packages/cli","packages/node","packages/web","packages/workerd"]'
+export PATHS='["apps/cli","packages/node","packages/web","packages/workerd"]'
 
 # Shadow all external writers, including on machines with authenticated tools.
 gh() {

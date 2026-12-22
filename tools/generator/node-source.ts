@@ -30,6 +30,7 @@ import {
   isTypeAliasDeclaration,
   isVariableStatement,
 } from 'typescript/ast/is';
+import { isExternalModule } from 'typescript/ast/utils';
 import type { Program } from 'typescript/sync';
 import { attribution } from './notices.ts';
 
@@ -42,12 +43,7 @@ const metadata = (path: string) => {
     index: join(dirname(path), types),
   };
 };
-const pkg = fileURLToPath(import.meta.resolve('@types/node/package.json'));
-export const node = metadata(pkg);
-export const undici = metadata(
-  createRequire(pkg).resolve('undici-types/package.json'),
-);
-const mitHeader = (input: typeof node, notice: string) => {
+const mitHeader = (input: ReturnType<typeof metadata>, notice: string) => {
   const text = readFileSync(join(input.root, 'LICENSE'), 'utf8');
   const copyrights = text
     .split(/\r?\n/)
@@ -58,11 +54,23 @@ const mitHeader = (input: typeof node, notice: string) => {
   return attribution(input.source, notice, copyrights, 'MIT');
 };
 
-export const nodeHeader = mitHeader(
-  node,
-  'dist/node-LICENSE.txt and dist/node-docs-LICENSE.txt',
-);
-const undiciHeader = mitHeader(undici, 'dist/undici-LICENSE.txt');
+export const nodeSource = (
+  name: string,
+  pkg = fileURLToPath(import.meta.resolve(`${name}/package.json`)),
+) => {
+  const node = metadata(pkg);
+  const undici = metadata(
+    createRequire(pkg).resolve('undici-types/package.json'),
+  );
+  return {
+    node,
+    undici,
+    nodeHeader: mitHeader(node, 'node-LICENSE.txt and node-docs-LICENSE.txt'),
+    undiciHeader: mitHeader(undici, 'undici-LICENSE.txt'),
+  };
+};
+export const current = nodeSource('@types/node');
+export const { node, undici } = current;
 export const scope = '_internal/scope';
 export const local = (base: string, file: string) =>
   relative(base, file).replaceAll('\\', '/');
@@ -108,9 +116,77 @@ const globalBlock = (n: Statement) =>
     ? n.body
     : undefined;
 
-// Keep each file's lexical environment. Only module blocks with the same
-// canonical specifier share a scope, including declarations split across files.
-export const collectNode = (program: Program) => {
+// Older declaration lines implement bare modules and forward node: names.
+// Determine the direction per module, including mixed-version inputs.
+export const forwarders = (program: Program) => {
+  const aliases = new Set<string>();
+  const bodies = new Map<string, string>();
+  for (const sym of program.getProject().checker.getAmbientModules()) {
+    const name = JSON.parse(sym.name) as string;
+    const other = name.startsWith('node:') ? name.slice(5) : `node:${name}`;
+    // Restrict alias detection to forwarding statements. Only the
+    // module specifier may differ in equivalent export assignments.
+    const normalized: string[] = [];
+    let forwarded = false;
+    const pure = sym.declarations.every((d) => {
+      const n = d.resolve();
+      if (!n || !isModuleDeclaration(n) || !n.body || !isModuleBlock(n.body))
+        return false;
+      return n.body.statements.every((m) => {
+        if (isExportAssignment(m)) {
+          normalized.push(m.getText());
+          return true;
+        }
+        const ref = isExportDeclaration(m)
+          ? m.moduleSpecifier
+          : isImportEqualsDeclaration(m) &&
+              isExternalModuleReference(m.moduleReference)
+            ? m.moduleReference.expression
+            : undefined;
+        if (!ref || !isStringLiteral(ref)) return false;
+        if (ref.text === other) forwarded = true;
+        const start = ref.getStart() - m.getStart();
+        normalized.push(
+          m.getText().slice(0, start) +
+            JSON.stringify(ref.text.replace(/^node:/, '')) +
+            m.getText().slice(ref.end - m.getStart()),
+        );
+        return true;
+      });
+    });
+    if (!pure || !normalized.length) continue;
+    if (forwarded) aliases.add(name);
+    else bodies.set(name, JSON.stringify(normalized));
+  }
+  for (const [name, body] of bodies)
+    if (bodies.get(`node:${name}`) === body) aliases.add(name);
+  return aliases;
+};
+// A variable can be declared in both a script and a global augmentation.
+// Preserve the augmentation so its lexical dependencies remain in scope.
+export const repeatedGlobal = (program: Program, s: Statement) => {
+  if (!isVariableStatement(s) || s.declarationList.declarations.length !== 1)
+    return false;
+  const declaration = s.declarationList.declarations[0]!;
+  return program
+    .getProject()
+    .checker.getSymbolAtLocation([declaration.name])[0]
+    ?.declarations.some((d) => {
+      const other = d.resolve();
+      return (
+        other &&
+        other.getSourceFile() !== s.getSourceFile() &&
+        other.parent?.parent?.parent &&
+        isModuleBlock(other.parent.parent.parent) &&
+        other.getText() === declaration.getText()
+      );
+    });
+};
+export const polyfill = (path: string, s: Statement) =>
+  path.startsWith('compatibility/') && isInterfaceDeclaration(s);
+export const collectNode = (program: Program, source: typeof current) => {
+  const { node, undici } = source;
+  const aliases = forwarders(program);
   const units = new Map<string, Statement[]>();
   const globals = new Set<string>();
   const add = (key: string, statements: readonly Statement[]) => {
@@ -138,9 +214,15 @@ export const collectNode = (program: Program) => {
     if (path.startsWith('../'))
       throw new Error(`Unmapped Node dependency: ${file}`);
     for (const statement of source.statements) {
+      if (
+        polyfill(path, statement) ||
+        (!isExternalModule(source) && repeatedGlobal(program, statement))
+      )
+        continue;
       if (isModuleDeclaration(statement) && isStringLiteral(statement.name)) {
-        const id = statement.name.text;
-        if (!id.startsWith('node:')) continue;
+        const original = statement.name.text;
+        if (aliases.has(original)) continue;
+        const id = original.startsWith('node:') ? original : `node:${original}`;
         if (
           !/^node:[a-z0-9_-]+(?:\/[a-z0-9_-]+)*$/i.test(id) ||
           id === 'node:globals' ||
@@ -150,10 +232,13 @@ export const collectNode = (program: Program) => {
         if (!statement.body || !isModuleBlock(statement.body))
           throw new Error(`Missing module body: ${id}`);
         add(id.slice(5), statement.body.statements);
-      } else add(path === 'globals' ? scope : `_internal/${path}`, [statement]);
+      } else
+        add(!isExternalModule(source) ? scope : `_internal/${path}`, [
+          statement,
+        ]);
     }
   }
-  return { units, globals };
+  return { units, globals, ...source };
 };
 
 type Context = ReturnType<typeof collectNode>;
@@ -174,7 +259,7 @@ const moduleString = (n: Node) => {
 // Rewrite only module specifiers. Identical strings in overloads, property
 // names, comments and process.getBuiltinModule's lookup table stay intact.
 export const renderNode = (
-  { units, globals }: Context,
+  { units, globals, nodeHeader, undiciHeader }: Context,
   key: string,
   exported: Set<string>,
 ) => {

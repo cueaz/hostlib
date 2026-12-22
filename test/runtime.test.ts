@@ -42,16 +42,14 @@ describe('runtime contracts', () => {
 });
 
 const cli = (...args: string[]) =>
-  execFileSync(process.execPath, ['packages/cli/dist/bin.js', ...args], {
+  execFileSync(process.execPath, ['apps/cli/dist/bin.js', ...args], {
     encoding: 'utf8',
   });
 
 describe('hostlib', () => {
   it('distinguishes the CLI release from its indexed host releases', () => {
     const read = (path: string) => JSON.parse(readFileSync(path, 'utf8'));
-    expect(cli('--version').trim()).toBe(
-      read('packages/cli/package.json').version,
-    );
+    expect(cli('--version').trim()).toBe(read('apps/cli/package.json').version);
     const hosts = JSON.parse(cli('versions'));
     for (const name of ['node', 'web', 'workerd']) {
       expect(hosts[`@hostlib/${name}`]).toEqual(

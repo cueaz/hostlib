@@ -4,7 +4,7 @@
  * Copyright (c) Microsoft Corporation.
  * Modifications Copyright 2026-present cueaz
  * SPDX-License-Identifier: MIT
- * See dist/node-LICENSE.txt and dist/node-docs-LICENSE.txt in the package.
+ * See node-LICENSE.txt and node-docs-LICENSE.txt in the package.
  */
 import * as globalThis from "../scope.cjs";
 import { CloseEvent, CloseEventInit, ErrorEvent, ErrorEventInit, EventSource, EventSourceInit, FormData, Headers, MessageEvent, MessageEventInit, Request, RequestInit, Response, ResponseInit, URL, WebSocket, WebSocketInit, fetch } from "../scope.cjs";

@@ -12,7 +12,7 @@ pnpm check:generated
 pnpm test:pack
 ```
 
-Builds replace the tracked `packages/*/dist` directories. Make edits in
+Builds replace the tracked `apps/cli/dist` and `packages/*/dist` directories. Make edits in
 `tools/generator`, package export maps or the input catalog. Run one build
 at a time per checkout. The staging directory protects against ordinary
 validation and rename failures. A process kill during the final renames
@@ -42,7 +42,12 @@ the staged consumer before replacing outputs.
   If upstream already registers dedicatedworker, it uses that registration.
   Check WebRef, MDN and other generator inputs together with the pinned revision.
 - **Node** loads the declaration program from the installed `@types/node`
-  entry point. Every canonical `node:` module gets a subpath through the
+  entry point. Run the projection separately for each supported major.
+  The catalog aliases `node22` and `node24` select older lines and resolve
+  each line's own Undici dependency. Keep the default line stable within
+  a major release of the library. Before switching defaults, preserve the
+  old one as a versioned subpath and run the runtime probes on both.
+  Every canonical `node:` module gets a subpath through the
   package wildcard. The adapter groups split module declarations, preserves
   CommonJS export assignments and rewrites module specifiers to relative
   declarations. Global augmentations target a private scope. The Undici
@@ -100,11 +105,11 @@ with `node tools/matrix.mjs web`, `node tools/matrix.mjs node` or
 
 ## Reviewing coverage
 
-Read `packages/cli/dist/coverage.json` or run `pnpm hostlib coverage`.
+Read `apps/cli/dist/coverage.json` or run `pnpm hostlib coverage`.
 Every indexed record is emitted, aliased, transformed or explicitly excluded.
 Unrecognized structures stop generation. Source lines identify overloads and
-merged declarations. Review changes in `tools/contracts/workerd-exclusions.json`
-against the runtime probe. Standard tests require the exact exclusion list.
+merged declarations. Review changes in `tools/contracts/exclusions.json`
+against the runtime probe and TypeScript standard libraries. Standard tests require the exact exclusion list.
 
 Web globals are enumerated from the original declaration tree. Worker modules
 are checked against a separate compiler program built from the unmodified
@@ -180,7 +185,7 @@ keeps regenerated files in Renovate's own commit. Use one writer per branch.
   "postUpgradeTasks": {
     "executionMode": "branch",
     "commands": ["pnpm install --ignore-scripts --frozen-lockfile && pnpm test && pnpm test:pack"],
-    "fileFilters": ["packages/*/dist/**"]
+    "fileFilters": ["packages/*/dist/**", "apps/cli/dist/**"]
   }
 }
 ```

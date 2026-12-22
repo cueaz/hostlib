@@ -1,0 +1,40 @@
+{
+  "name": "hostlib",
+  "version": "0.1.0",
+  "description": "Generate and check isolated TypeScript APIs for Node.js, browsers and Workers",
+  "license": "MIT",
+  "author": "cueaz",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/cueaz/hostlib.git",
+    "directory": "apps/cli"
+  },
+  "type": "module",
+  "publishConfig": {
+    "access": "public"
+  },
+  "bin": {
+    "hostlib": "./dist/bin.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=24.11.0"
+  },
+  "scripts": {
+    "prepack": "node ../../tools/generator/index.ts cli"
+  },
+  "peerDependencies": {
+    "typescript": "catalog:",
+    "workerd": "catalog:"
+  },
+  "peerDependenciesMeta": {
+    "typescript": {
+      "optional": true
+    },
+    "workerd": {
+      "optional": true
+    }
+  }
+}

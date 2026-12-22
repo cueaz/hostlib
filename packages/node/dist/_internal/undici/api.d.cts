@@ -4,7 +4,7 @@
  * Copyright (c) Matteo Collina and Undici contributors
  * Modifications Copyright 2026-present cueaz
  * SPDX-License-Identifier: MIT
- * See dist/undici-LICENSE.txt in the package.
+ * See undici-LICENSE.txt in the package.
  */
 import { URL, UrlObject } from "../../url.cjs"
 import { Duplex } from "../../stream.cjs"

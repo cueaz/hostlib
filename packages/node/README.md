@@ -90,9 +90,22 @@ const text = await readText('package.json', node.AbortSignal.timeout(5000));
 
 ## Compatibility
 
-The current declarations target Node 26. On Node 22 or 24, TypeScript can
-accept an API that your runtime lacks. Installing another version of
-`@types/node` does not retarget this package.
+Choose the import path for your deployment. Unversioned paths target Node
+26. For Node 22 or 24, add `v22/` or `v24/` to every import in the adapter.
+
+```ts
+import { globals as node } from '@hostlib/node/v24/globals';
+import { readFile } from '@hostlib/node/v24/fs/promises';
+
+const config = await readFile('config.json', {
+  encoding: 'utf8',
+  signal: node.AbortSignal.timeout(5000),
+});
+```
+
+Each line uses its own `@types/node` and Undici declarations. Selecting
+a line changes what TypeScript accepts. It does not switch the running
+Node.js version or install a polyfill.
 
 Each built-in entry re-exports the native module. The available paths follow
 the `node:` declarations in the package's version of `@types/node`. Check

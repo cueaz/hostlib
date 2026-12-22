@@ -65,11 +65,14 @@ uses `@hostlib/web` alone.
 | [@hostlib/web](packages/web/README.md) | Type browser pages, workers, and audio worklets | `npm install @hostlib/web` |
 | [@hostlib/node](packages/node/README.md) | Use Node.js built-ins and globals in server modules | `npm install @hostlib/node` |
 | [@hostlib/workerd](packages/workerd/README.md) | Write Cloudflare Workers with typed bindings | `npm install @hostlib/workerd` |
-| [hostlib](packages/cli/README.md) | Find APIs and compare environments from the terminal | `npm install -D hostlib` |
+| [hostlib](apps/cli/README.md) | Find APIs and compare environments from the terminal | `npm install -D hostlib` |
 
 The libraries ship as ESM with TypeScript declarations. The optional
 `hostlib` CLI can also compare release snapshots and generate a local
 Worker profile for a specific compatibility date and set of flags.
+Use `hostlib generate` to save a local API snapshot and `hostlib check` to
+verify it in CI. Node.js imports default to Node 26. Use paths like
+`@hostlib/node/v22/fs` or `@hostlib/node/v24/fs` for older deployments.
 
 ### Configure TypeScript
 
@@ -158,7 +161,7 @@ export default {
 Configure the `GREETING` binding in your deployment. See
 [Cloudflare Workers](packages/workerd/README.md) for class-based handlers,
 [web profiles](packages/web/README.md) for worker selection, and the
-[CLI](packages/cli/README.md) to find which environments declare an API.
+[CLI](apps/cli/README.md) to find which environments declare an API.
 
 ## License
 

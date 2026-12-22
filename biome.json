@@ -3,6 +3,7 @@
   "files": {
     "includes": [
       "**",
+      "!!apps/*/dist",
       "!!packages/*/dist",
       "!!tools/dom/.build-*",
       "!!packages/.stage-*"

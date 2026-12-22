@@ -1,0 +1,42 @@
+/**
+ * @license
+ * Adapted from undici-types@7.24.6
+ * Copyright (c) Matteo Collina and Undici contributors
+ * Modifications Copyright 2026-present cueaz
+ * SPDX-License-Identifier: MIT
+ * See undici-LICENSE.txt in the package.
+ */
+import { TLSSocket, ConnectionOptions } from "../../tls.cjs"
+import { IpcNetConnectOpts, Socket, TcpNetConnectOpts } from "../../net.cjs"
+export default buildConnector
+declare function buildConnector (options?: buildConnector.BuildOptions): buildConnector.connector
+declare namespace buildConnector {
+  export type BuildOptions = (ConnectionOptions | TcpNetConnectOpts | IpcNetConnectOpts) & {
+    allowH2?: boolean;
+    maxCachedSessions?: number | null;
+    socketPath?: string | null;
+    timeout?: number | null;
+    port?: number;
+    keepAlive?: boolean | null;
+    keepAliveInitialDelay?: number | null;
+    typeOfService?: number | null;
+  }
+
+  export interface Options {
+    hostname: string
+    host?: string
+    protocol: string
+    port: string
+    servername?: string
+    localAddress?: string | null
+    socketPath?: string | null
+    httpSocket?: Socket
+  }
+
+  export type Callback = (...args: CallbackArgs) => void
+  type CallbackArgs = [null, Socket | TLSSocket] | [Error, null]
+
+  export interface connector {
+    (options: buildConnector.Options, callback: buildConnector.Callback): void
+  }
+}

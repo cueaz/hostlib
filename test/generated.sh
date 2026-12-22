@@ -12,11 +12,13 @@ git config user.name test
 git config user.email test@example.invalid
 git config commit.gpgSign false
 git config core.hooksPath /dev/null
-for host in web node workerd cli; do
+for host in web node workerd; do
   mkdir -p "packages/$host/dist"
   echo baseline > "packages/$host/dist/index"
 done
-git add packages
+mkdir -p apps/cli/dist
+echo baseline > apps/cli/dist/index
+git add packages apps
 git commit -qm initial
 bash "$script" check
 
@@ -26,6 +28,8 @@ expect_drift() {
     exit 1
   fi
 }
+echo update > apps/cli/dist/index
+expect_drift apps/cli/dist/index
 echo update > packages/node/dist/index
 expect_drift packages/node/dist/index
 echo new > packages/web/dist/new

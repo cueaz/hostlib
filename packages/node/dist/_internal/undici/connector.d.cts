@@ -4,7 +4,7 @@
  * Copyright (c) Matteo Collina and Undici contributors
  * Modifications Copyright 2026-present cueaz
  * SPDX-License-Identifier: MIT
- * See dist/undici-LICENSE.txt in the package.
+ * See undici-LICENSE.txt in the package.
  */
 import { TLSSocket, ConnectionOptions } from "../../tls.cjs"
 import { IpcNetConnectOpts, Socket, TcpNetConnectOpts } from "../../net.cjs"

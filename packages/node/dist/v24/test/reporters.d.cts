@@ -1,0 +1,66 @@
+/**
+ * @license
+ * Adapted from @types/node@24.19.5
+ * Copyright (c) Microsoft Corporation.
+ * Modifications Copyright 2026-present cueaz
+ * SPDX-License-Identifier: MIT
+ * See node-LICENSE.txt and node-docs-LICENSE.txt in the package.
+ */
+import { Transform, TransformOptions } from "../stream.cjs";
+import { EventData } from "../test.cjs";
+type TestEvent =
+        | { type: "test:coverage"; data: EventData.TestCoverage }
+        | { type: "test:complete"; data: EventData.TestComplete }
+        | { type: "test:dequeue"; data: EventData.TestDequeue }
+        | { type: "test:diagnostic"; data: EventData.TestDiagnostic }
+        | { type: "test:enqueue"; data: EventData.TestEnqueue }
+        | { type: "test:fail"; data: EventData.TestFail }
+        | { type: "test:interrupted"; data: EventData.TestInterrupted }
+        | { type: "test:pass"; data: EventData.TestPass }
+        | { type: "test:plan"; data: EventData.TestPlan }
+        | { type: "test:start"; data: EventData.TestStart }
+        | { type: "test:stderr"; data: EventData.TestStderr }
+        | { type: "test:stdout"; data: EventData.TestStdout }
+        | { type: "test:summary"; data: EventData.TestSummary }
+        | { type: "test:watch:drained"; data: undefined }
+        | { type: "test:watch:restarted"; data: undefined };
+type TestEventGenerator = AsyncGenerator<TestEvent, void>;
+interface ReporterConstructorWrapper<T extends new(...args: any[]) => Transform> {
+        new(...args: ConstructorParameters<T>): InstanceType<T>;
+        (...args: ConstructorParameters<T>): InstanceType<T>;
+    }
+/**
+     * The `dot` reporter outputs the test results in a compact format,
+     * where each passing test is represented by a `.`,
+     * and each failing test is represented by a `X`.
+     * @since v20.0.0
+     */
+declare function dot(source: TestEventGenerator): AsyncGenerator<"\n" | "." | "X", void>;
+/**
+     * The `tap` reporter outputs the test results in the [TAP](https://testanything.org/) format.
+     * @since v20.0.0
+     */
+declare function tap(source: TestEventGenerator): AsyncGenerator<string, void>;
+declare class SpecReporter extends Transform {
+        constructor();
+    }
+/**
+     * The `spec` reporter outputs the test results in a human-readable format.
+     * @since v20.0.0
+     */
+declare const spec: ReporterConstructorWrapper<typeof SpecReporter>;
+/**
+     * The `junit` reporter outputs test results in a jUnit XML format.
+     * @since v21.0.0
+     */
+declare function junit(source: TestEventGenerator): AsyncGenerator<string, void>;
+declare class LcovReporter extends Transform {
+        constructor(opts?: Omit<TransformOptions, "writableObjectMode">);
+    }
+/**
+     * The `lcov` reporter outputs test coverage when used with the
+     * [`--experimental-test-coverage`](https://nodejs.org/docs/latest-v24.x/api/cli.html#--experimental-test-coverage) flag.
+     * @since v22.0.0
+     */
+declare const lcov: ReporterConstructorWrapper<typeof LcovReporter>;
+export { dot, junit, lcov, spec, tap, TestEvent };
