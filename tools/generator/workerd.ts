@@ -5,6 +5,7 @@
  */
 
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import {
   mkdirSync,
   mkdtempDisposableSync,
@@ -284,6 +285,14 @@ export const readWorkers = (api: API, raw: string) => {
 
 export const projectWorkerd = (api: API, profile?: Profile): Entry[] => {
   const { source, raw } = profile ? runtimeTypes(profile) : standardTypes();
+  // The npm runtime generates this notice dynamically, including for CLI profiles.
+  const noticeBlock = raw.match(/^\/\*![\s\S]*?\*\//)?.[0];
+  if (
+    !noticeBlock ||
+    createHash('sha256').update(noticeBlock).digest('hex') !==
+      '58a9a4260fc8cfb2a54876b8d2996c38bbe261e54486c77a3d8bf15efd119735'
+  )
+    throw new Error(`Review the workerd declaration license for ${source}`);
   const { isolated, namespace, types, native, modules } = readWorkers(api, raw);
   if (!profile) {
     const reference = readWorkers(
@@ -301,7 +310,7 @@ export const projectWorkerd = (api: API, profile?: Profile): Entry[] => {
         throw new Error(`Review Workers module for the pinned date: ${id}`);
   }
   const runtime = inspect(profile ?? standard);
-  const notice = profile ? 'workerd-LICENSE.txt' : 'dist/workerd-LICENSE.txt';
+  const notice = profile ? 'LICENSES/workerd.txt' : 'dist/LICENSES/workerd.txt';
   using dir = mkdtempDisposableSync(join(tmpdir(), 'hostlib-cf-'));
   const root = join(dir.path, 'globals.d.ts');
   writeFileSync(root, isolated);
@@ -326,6 +335,7 @@ export const projectWorkerd = (api: API, profile?: Profile): Entry[] => {
     source,
     notice,
     raw.match(/^Copyright .+$/gm) ?? [],
+    'Apache-2.0',
   );
   const text = [
     moduleHeader,

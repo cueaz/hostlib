@@ -1,9 +1,8 @@
 /**
  * @license
- * Adapted from workerd@1.20261217.1/2026-12-17.d.ts
- * Modifications Copyright 2026-present cueaz
- * SPDX-License-Identifier: MIT AND Apache-2.0
- * See dist/workerd-LICENSE.txt in the package.
+ * Adapted by hostlib from workerd@1.20261217.1/2026-12-17.d.ts
+ * SPDX-License-Identifier: Apache-2.0
+ * See dist/LICENSES/workerd.txt in the package.
  */
 /*! *****************************************************************************
 Copyright (c) Cloudflare. All rights reserved.

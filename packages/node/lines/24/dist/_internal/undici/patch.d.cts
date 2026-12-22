@@ -1,10 +1,9 @@
 /**
  * @license
- * Adapted from undici-types@7.24.6
+ * Adapted by hostlib from undici-types@7.24.6
  * Copyright (c) Matteo Collina and Undici contributors
- * Modifications Copyright 2026-present cueaz
  * SPDX-License-Identifier: MIT
- * See undici-LICENSE.txt in the package.
+ * See dist/LICENSES/undici.txt in the package.
  */
 import { AbortSignal, Event } from "../scope.cjs";
 export interface EventInit {

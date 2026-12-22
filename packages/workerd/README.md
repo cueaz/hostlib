@@ -103,3 +103,9 @@ The package uses semantic versions. Its default date and flags are pinned
 within a major. An update to the runtime alone cannot advance your profile.
 Pin the CLI and its peers in the project lockfile for reproducible profiles. See `dist/versions.json` in the
 installed package for the exact inputs used to generate its declarations.
+
+## License
+
+The JavaScript runtime uses MIT. The TypeScript declarations are adapted
+from workerd under Apache-2.0. See `LICENSE` and `dist/LICENSES/workerd.txt`
+in the package.

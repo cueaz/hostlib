@@ -1,10 +1,9 @@
 /**
  * @license
- * Adapted from undici-types@8.9.0
+ * Adapted by hostlib from undici-types@8.9.0
  * Copyright (c) Matteo Collina and Undici contributors
- * Modifications Copyright 2026-present cueaz
  * SPDX-License-Identifier: MIT
- * See undici-LICENSE.txt in the package.
+ * See dist/LICENSES/undici.txt in the package.
  */
 import { Buffer, Request, Response } from "../scope.cjs";
 import { Socket } from "../../net.cjs"

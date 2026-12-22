@@ -1,9 +1,8 @@
 /**
  * @license
- * Adapted from TypeScript-DOM-lib-generator@45f02a64c57643ab8eb0465d6fa2dde68a8903d0/serviceworker.generated.d.ts
- * Modifications Copyright 2026-present cueaz
- * SPDX-License-Identifier: MIT AND Apache-2.0
- * See dist/dom-LICENSE.txt in the package.
+ * Adapted by hostlib from TypeScript-DOM-lib-generator@45f02a64c57643ab8eb0465d6fa2dde68a8903d0/serviceworker.generated.d.ts
+ * SPDX-License-Identifier: Apache-2.0
+ * See dist/LICENSES/dom.txt in the package.
  */
 
 

@@ -1,10 +1,9 @@
 /**
  * @license
- * Adapted from @types/node@22.20.8
+ * Adapted by hostlib from @types/node@22.20.8
  * Copyright (c) Microsoft Corporation.
- * Modifications Copyright 2026-present cueaz
  * SPDX-License-Identifier: MIT
- * See node-LICENSE.txt and node-docs-LICENSE.txt in the package.
+ * See dist/LICENSES/node.txt and dist/LICENSES/node-docs.txt in the package.
  */
 /**
      * The `punycode.decode()` method converts a [Punycode](https://tools.ietf.org/html/rfc3492) string of ASCII-only

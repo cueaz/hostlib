@@ -134,6 +134,7 @@ const compileCli = (dir: string) => {
   for (const name of readdirSync(join(build, 'apps/cli/src')))
     renameSync(join(build, 'apps/cli/src', name), join(dir, 'cli/dist', name));
   chmodSync(join(dir, 'cli/dist/bin.js'), 0o755);
+  mkdirSync(join(output, 'LICENSES'));
   copyFileSync(hosts.workerd.license, join(output, hosts.workerd.notice));
 };
 
@@ -153,7 +154,7 @@ const stage = async (api: API, dir: string, entries: Entry[]) => {
   )) {
     strictEqual(pkg.name, `@hostlib/${host}`);
     if (!entries.some((e) => e.path.startsWith(`${host}/`))) continue;
-    mkdirSync(join(dir, host, 'dist'), { recursive: true });
+    mkdirSync(join(dir, host, 'dist/LICENSES'), { recursive: true });
     copyFileSync(license, join(dir, host, 'dist', notice));
     const metadata = { version: pkg.version, inputs: inputs() };
     versions[pkg.name] = metadata;

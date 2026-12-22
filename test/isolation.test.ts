@@ -51,42 +51,38 @@ it('keeps upstream notices and marks generated code consistently', () => {
       continue;
     }
     const header = text.slice(0, text.indexOf('*/'));
-    expect(header, file).toContain(' * Adapted from ');
-    expect(header, file).toContain(
-      ' * Modifications Copyright 2026-present cueaz',
-    );
+    expect(header, file).toContain(' * Adapted by hostlib from ');
+    expect(header, file).not.toContain('cueaz');
     if (file.includes(`${sep}node${sep}`)) {
       const dependency = file.includes(`${sep}undici${sep}`)
         ? 'undici'
         : 'node';
       const line =
         file.replaceAll(sep, '/').match(/node\/(lines\/\d+\/)/)?.[1] ?? '';
-      const notice = `${line}dist/${dependency}-LICENSE.txt`;
+      const notice = `${line}dist/LICENSES/${dependency}.txt`;
       const copyright = readFileSync(`packages/node/${notice}`, 'utf8').match(
         /Copyright .+/,
       )![0];
       expect(header, file).toContain(copyright);
-      expect(header, file).toContain(`${dependency}-LICENSE.txt`);
+      expect(header, file).toContain(`dist/LICENSES/${dependency}.txt`);
       expect(header, file).toContain('SPDX-License-Identifier: MIT\n');
     } else {
+      const worker = file.includes(`${sep}workerd${sep}`);
+      const name = worker ? 'workerd' : 'dom';
       expect(header, file).toContain(
-        'SPDX-License-Identifier: MIT AND Apache-2.0',
+        `See dist/LICENSES/${name}.txt in the package.`,
       );
+      if (worker) {
+        expect(text, file).toContain(
+          'Copyright (c) Cloudflare. All rights reserved.',
+        );
+        expect(text, file).toContain(
+          'Copyright (c) Microsoft Corporation. All rights reserved.',
+        );
+      }
+      expect(header, file).toContain('SPDX-License-Identifier: Apache-2.0\n');
     }
   }
-  expect(readFileSync('packages/workerd/dist/workerd-LICENSE.txt')).toEqual(
-    readFileSync('third_party/workerd/LICENSE'),
-  );
-  for (const path of [
-    'web/dist/dom',
-    'workerd/dist/workerd',
-    'node/dist/node',
-    'node/dist/node-docs',
-    'node/dist/undici',
-  ])
-    expect(readFileSync(`packages/${path}-LICENSE.txt`, 'utf8')).toMatch(
-      /Apache License|Permission is hereby granted/,
-    );
 });
 
 it('does not add ambient names, modules or standard libraries to an importing program', () => {

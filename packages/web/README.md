@@ -81,3 +81,9 @@ The package uses semantic versions. Compatible API additions get a minor
 release. A new browser release does not change installed declarations.
 Commit your lockfile to share the same snapshot across development and CI. See `dist/versions.json` in the
 installed package for the exact inputs used to generate its declarations.
+
+## License
+
+The JavaScript runtime uses MIT. The TypeScript declarations are adapted
+from TypeScript-DOM-lib-generator under Apache-2.0. See `LICENSE` and
+`dist/LICENSES/dom.txt` in the package.

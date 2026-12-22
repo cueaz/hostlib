@@ -76,10 +76,10 @@ const snapshot = (host, selector, dir) => {
         const output = pkg.exports[`./${entry}`];
         if (!output)
             throw new Error(`Unknown web profile: ${profile}`);
-        mkdirSync(dist);
+        mkdirSync(join(dist, 'LICENSES'), { recursive: true });
         copyFileSync(join(root, '..', output.types), join(dist, 'globals.d.ts'));
         copyFileSync(runtime, join(dist, 'globals.js'));
-        copyFileSync(join(root, 'dom-LICENSE.txt'), join(dist, 'dom-LICENSE.txt'));
+        copyFileSync(join(root, 'LICENSES/dom.txt'), join(dist, 'LICENSES/dom.txt'));
         versions.profile = profile;
     }
     else {

@@ -60,13 +60,18 @@ export const generateProfile = (args: string[]) => {
       : new URL('../../../../LICENSE', import.meta.url),
     join(dir, 'LICENSE'),
   );
+  mkdirSync(join(dir, 'LICENSES'));
   copyFileSync(
-    new URL('./workerd-LICENSE.txt', import.meta.url),
-    join(dir, 'workerd-LICENSE.txt'),
+    new URL('./LICENSES/workerd.txt', import.meta.url),
+    join(dir, 'LICENSES/workerd.txt'),
   );
   const json = (file: string, value: unknown) =>
     writeFileSync(join(dir, file), `${JSON.stringify(value, null, 2)}\n`);
-  json('package.json', { private: true, type: 'module' });
+  json('package.json', {
+    private: true,
+    type: 'module',
+    license: '(MIT AND Apache-2.0)',
+  });
   json('versions.json', { workerd: release, ...profile });
   json('coverage.json', {
     schema: 1,

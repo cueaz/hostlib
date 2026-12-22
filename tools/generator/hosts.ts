@@ -20,7 +20,7 @@ export const hosts = {
     inputs: webInputs,
     project: projectWeb,
     license: new URL('LICENSE.txt', pathToFileURL(upstream)),
-    notice: 'dom-LICENSE.txt',
+    notice: 'LICENSES/dom.txt',
   },
   node: {
     pkg: node,
@@ -33,14 +33,14 @@ export const hosts = {
       './LICENSE',
       import.meta.resolve('@types/node/package.json'),
     ),
-    notice: 'node-LICENSE.txt',
+    notice: 'LICENSES/node.txt',
   },
   workerd: {
     pkg: workerd,
     inputs: workerInputs,
     project: projectWorkerd,
     license: new URL('../../third_party/workerd/LICENSE', import.meta.url),
-    notice: 'workerd-LICENSE.txt',
+    notice: 'LICENSES/workerd.txt',
   },
 } as const;
 

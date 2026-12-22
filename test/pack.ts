@@ -131,6 +131,10 @@ for (const name of packages) {
   const dir = installed(name);
   const pkg = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8'));
   deepStrictEqual(pkg.name, packageName(name));
+  deepStrictEqual(
+    pkg.license,
+    name === 'node' || name === 'cli' ? 'MIT' : '(MIT AND Apache-2.0)',
+  );
   for (const key of ['scripts', 'dependencies', 'devDependencies'])
     ok(!Object.hasOwn(pkg, key), `${name} leaked ${key}`);
   deepStrictEqual(readFileSync(join(dir, 'LICENSE')), readFileSync('LICENSE'));
@@ -292,6 +296,20 @@ for (const host of ['node', 'web'])
     join(cwd, 'node_modules', `local-${host}-api`),
     'dir',
   );
+for (const [host, files] of [
+  ['web', ['dom']],
+  ['node', ['node', 'node-docs', 'undici']],
+] as const) {
+  const base = join(cwd, 'hostlib', host);
+  deepStrictEqual(readFileSync(join(base, 'LICENSE')), readFileSync('LICENSE'));
+  for (const file of files) {
+    const path = `dist/LICENSES/${file}.txt`;
+    deepStrictEqual(
+      readFileSync(join(base, path)),
+      readFileSync(join(installed(host), path)),
+    );
+  }
+}
 const snapshotFile = join(cwd, 'snapshot.mts');
 writeFileSync(
   snapshotFile,
@@ -368,6 +386,15 @@ for (const [folder, args] of [
       run(op, 'workerd', ...args, '--out', folder);
   else run('workerd', ...args, '--out', folder);
   const base = join(cwd, folder);
+  deepStrictEqual(
+    JSON.parse(readFileSync(join(base, 'package.json'), 'utf8')).license,
+    '(MIT AND Apache-2.0)',
+  );
+  deepStrictEqual(readFileSync(join(base, 'LICENSE')), readFileSync('LICENSE'));
+  deepStrictEqual(
+    readFileSync(join(base, 'LICENSES/workerd.txt')),
+    readFileSync('third_party/workerd/LICENSE'),
+  );
   const fixture = join(cwd, `${folder}.mts`);
   writeFileSync(
     fixture,
@@ -396,12 +423,7 @@ fetch('https://example.test');`,
   );
   ok(
     readFileSync(join(base, 'globals.d.ts'), 'utf8').includes(
-      'See workerd-LICENSE.txt in the package.',
-    ),
-  );
-  ok(
-    readFileSync(join(base, 'workerd-LICENSE.txt'), 'utf8').includes(
-      'Apache License',
+      'See LICENSES/workerd.txt in the package.',
     ),
   );
 }

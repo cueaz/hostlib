@@ -166,6 +166,6 @@ Configure the `GREETING` binding in your deployment. See
 
 ## License
 
-hostlib code is [MIT licensed](LICENSE). Web and Cloudflare declarations
-also include Apache-2.0 material. Each package ships the applicable license
-texts and upstream notices.
+The CLI, generator and runtime modules use [MIT](LICENSE). Node.js declarations
+retain MIT. Web and workerd declarations retain Apache-2.0. Each package
+includes the license texts for the files it distributes.

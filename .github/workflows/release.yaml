@@ -66,6 +66,7 @@ jobs:
           PLAN: ${{ steps.plan.outputs.plan }}
         run: |
           set -euo pipefail
+          bash tools/release/workerd-license.sh
           pnpm test
           pnpm test:pack
           bash test/release.sh "$HOSTLIB_CANDIDATES"

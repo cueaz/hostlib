@@ -20,6 +20,7 @@ jobs:
           node-version-file: .node-version
           cache: pnpm
       - run: pnpm install --ignore-scripts --frozen-lockfile
+      - run: bash tools/release/workerd-license.sh
       - run: pnpm test
       - run: bash tools/generated.sh check
       - name: Compare API snapshots

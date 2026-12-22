@@ -157,3 +157,8 @@ For a preview of experimental declarations, run
 schema is independent of date and flag selections. The CLI checks runtime
 values against the installed workerd binary at its latest supported date.
 Some hosted services require deployment to test.
+
+## License
+
+The CLI uses MIT. Generated projects include their own license texts.
+Keep those files with the generated code when redistributing it.

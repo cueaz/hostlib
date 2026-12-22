@@ -22,7 +22,7 @@ export const projectAmbient = (api, root, path, source, scope, notice, available
         throw new Error(`Missing ${scope}`);
     // Preserve overloads and documentation. Shadow globalThis so recursive
     // references in self and defaultView cannot reach the consumer's globals.
-    const header = attribution(source, notice);
+    const header = attribution(source, notice, [], 'Apache-2.0');
     // Preserve original line numbers without changing the consumer's lib set.
     const original = file.text.replace(/^[ \t]*\/\/\/[ \t]*<reference\s+lib=[^>]+\/>[ \t]*$/gm, '');
     const text = `${header}

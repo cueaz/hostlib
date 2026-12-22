@@ -1,10 +1,9 @@
 /**
  * @license
- * Adapted from @types/node@24.19.5
+ * Adapted by hostlib from @types/node@24.19.5
  * Copyright (c) Microsoft Corporation.
- * Modifications Copyright 2026-present cueaz
  * SPDX-License-Identifier: MIT
- * See node-LICENSE.txt and node-docs-LICENSE.txt in the package.
+ * See dist/LICENSES/node.txt and dist/LICENSES/node-docs.txt in the package.
  */
 /**
      * The `Tracing` object is used to enable or disable tracing for sets of

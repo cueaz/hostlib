@@ -120,3 +120,8 @@ when their runtime objects are identical.
 
 The package major tracks Node.js. Minor and patch releases are independent. See `dist/versions.json` in the
 installed package for the exact inputs used to generate its declarations.
+
+## License
+
+The runtime and declarations use MIT. The package includes the original
+Node.js documentation, DefinitelyTyped and Undici notices in `dist/LICENSES/`.

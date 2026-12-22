@@ -79,14 +79,14 @@ export const projectNode = (api: API, source = current): Entry[] => {
     );
   }
   support.set(
-    'undici-LICENSE.txt',
+    'LICENSES/undici.txt',
     readFileSync(join(undici.root, 'LICENSE'), 'utf8'),
   );
   const license = readFileSync(node.index, 'utf8').match(
     /^\/\*\*[\s\S]*?\*\//,
   )?.[0];
   if (!license) throw new Error('Missing Node documentation license');
-  support.set('node-docs-LICENSE.txt', `${license}\n`);
+  support.set('LICENSES/node-docs.txt', `${license}\n`);
 
   const entries: Entry[] = [];
   const ids = new Map<number, string>();
@@ -271,7 +271,7 @@ export const projectNodeLines = (api: API) => {
       for (const item of Object.values(entry.inventory!))
         if (item.reason) item.reason = qualify(item.reason);
       entry.support?.set(
-        'node-LICENSE.txt',
+        'LICENSES/node.txt',
         readFileSync(join(source.node.root, 'LICENSE'), 'utf8'),
       );
       entries.push(entry);

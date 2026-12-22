@@ -151,15 +151,22 @@ Keep the MIT banner on hostlib sources, tests and generated JavaScript.
 Place it after a shebang. Use comment lines in shell scripts.
 Keep YAML, JSON, lockfiles and verbatim third-party texts free of added banners.
 
-For adapted declarations, identify the source and preserve upstream notices.
-Use the copyright holder from the root `LICENSE` for hostlib's modifications
-only. Mark adapted Web and workerd declarations with both MIT and Apache-2.0.
-Point each header to the corresponding license files in the package.
+Release adapted declarations under their source license, including hostlib's
+edits. Preserve upstream copyrights and identify the transformation, source
+version and package-relative license paths. Node.js declarations use MIT.
+Web and workerd declarations use Apache-2.0. Their npm packages declare
+`(MIT AND Apache-2.0)` because they also contain MIT JavaScript.
 
-pnpm includes the root MIT license in each tarball. The Apache license in `third_party/workerd/LICENSE` comes from the matching
-workerd repository because its npm package omits the text. Keep upstream licenses
-alongside generated declarations and verify the installed files before
-publishing.
+The package root contains hostlib's MIT `LICENSE`. The generated tree owns
+`LICENSES/` so a staged rebuild replaces declarations and notices together.
+The CLI carries the workerd license for profiles it generates locally.
+
+Before approving a license change, compare the matching upstream source,
+its package metadata, notices and the packed files. Update the reviewed
+digests in `test/licenses.test.ts` only after checking the changed terms.
+Review the embedded workerd header separately in `tools/generator/workerd.ts`.
+The release job checks the vendored workerd license against the exact runtime
+tag because the npm archive omits it. Additional root notices require review.
 
 ## Dependency automation
 

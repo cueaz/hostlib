@@ -1,10 +1,9 @@
 /**
  * @license
- * Adapted from @types/node@24.19.5
+ * Adapted by hostlib from @types/node@24.19.5
  * Copyright (c) Microsoft Corporation.
- * Modifications Copyright 2026-present cueaz
  * SPDX-License-Identifier: MIT
- * See node-LICENSE.txt and node-docs-LICENSE.txt in the package.
+ * See dist/LICENSES/node.txt and dist/LICENSES/node-docs.txt in the package.
  */
 import * as globalThis from "../_internal/scope.cjs";
 import { AbortSignal, NodeJS, _ByteLengthQueuingStrategy, _CountQueuingStrategy, _QueuingStrategy, _ReadableByteStreamController, _ReadableStream, _ReadableStreamBYOBReader, _ReadableStreamBYOBRequest, _ReadableStreamDefaultController, _ReadableStreamDefaultReader, _ReadableWritablePair, _TextDecoderStream, _TextEncoderStream, _TransformStream, _TransformStreamDefaultController, _WritableStream, _WritableStreamDefaultController, _WritableStreamDefaultWriter } from "../_internal/scope.cjs";

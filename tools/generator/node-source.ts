@@ -65,8 +65,11 @@ export const nodeSource = (
   return {
     node,
     undici,
-    nodeHeader: mitHeader(node, 'node-LICENSE.txt and node-docs-LICENSE.txt'),
-    undiciHeader: mitHeader(undici, 'undici-LICENSE.txt'),
+    nodeHeader: mitHeader(
+      node,
+      'dist/LICENSES/node.txt and dist/LICENSES/node-docs.txt',
+    ),
+    undiciHeader: mitHeader(undici, 'dist/LICENSES/undici.txt'),
   };
 };
 export const current = nodeSource('@types/node');
