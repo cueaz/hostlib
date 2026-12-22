@@ -17,7 +17,7 @@ const read = (path: string) =>
 const loadManifest = (): Record<string, Surface> =>
   JSON.parse(read('./manifest.json'));
 const usage = `hostlib --version
-hostlib generate|check [node [--version <major>] | web [--profile <name>] | workerd [--date <date>] [--flag <name>]...] [--out <directory>]
+hostlib generate|check [node [--version <major>] | web [--profile <name>] | workerd [--config <file>] [--env <name>] [--date <date>] [--flag <name>]...] [--out <directory>]
 hostlib versions
 hostlib coverage
 hostlib compare <before.json> [after.json]
@@ -197,7 +197,13 @@ export const runCli = async ([command, ...args]: string[]): Promise<string> => {
       if (api.globals?.includes(left)) matches.push(`globals.${left}`);
       if (api.exports?.includes(left)) matches.push(`export ${left}`);
       if (api.types.includes(left)) matches.push(`type ${left}`);
-      return matches.length ? [`@hostlib/${path}  ${matches.join(', ')}`] : [];
+      const specifier = path.replace(
+        /^node\/v(\d+)\/(.+)$/,
+        'node/$2 (@hostlib/node@$1)',
+      );
+      return matches.length
+        ? [`@hostlib/${specifier}  ${matches.join(', ')}`]
+        : [];
     });
     return results.join('\n') || `No declaration for ${left}`;
   }

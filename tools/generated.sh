@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: MIT
 set -euo pipefail
 
-paths=(packages/{web,node,workerd}/dist apps/cli/dist)
+paths=(packages/{web,node,workerd}/dist apps/cli/dist packages/node/lines)
 case "${1:-check}" in
   check)
     changes=$(git status --porcelain=v1 --untracked-files=all -- "${paths[@]}")

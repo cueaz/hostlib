@@ -1,6 +1,6 @@
 {
   "name": "@hostlib/node",
-  "version": "0.1.0",
+  "version": "26.0.0",
   "description": "Isolated Node.js API contracts",
   "license": "MIT",
   "author": "cueaz",
@@ -22,16 +22,6 @@
     "./*": {
       "types": "./dist/*.d.cts",
       "default": "./dist/*.js"
-    },
-    "./v22/_internal/*": null,
-    "./v22/globals": {
-      "types": "./dist/v22/globals.d.ts",
-      "default": "./dist/v22/globals.js"
-    },
-    "./v24/_internal/*": null,
-    "./v24/globals": {
-      "types": "./dist/v24/globals.d.ts",
-      "default": "./dist/v24/globals.js"
     }
   },
   "files": [

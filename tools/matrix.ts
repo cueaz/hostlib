@@ -18,7 +18,7 @@ import { dirname, join, resolve } from 'node:path';
 
 // Exercise real published inputs without rewriting the maintainer's checkout.
 // Pin the adjacent versions so a network update cannot change the test case.
-const cases = {
+const cases: Record<string, Record<string, string>> = {
   node: { '@types/node': '26.6.10' },
   web: { '@mdn/browser-compat-data': '8.1.12' },
   workerd: {
@@ -26,7 +26,7 @@ const cases = {
     workerd: '1.20261216.1',
   },
 };
-const host = process.argv[2];
+const host = process.argv[2] ?? '';
 if (!Object.hasOwn(cases, host))
   throw new Error('Expected web, node or workerd');
 using workspace = mkdtempDisposableSync(join(tmpdir(), 'hostlib-matrix-'));
@@ -39,23 +39,47 @@ for (const path of paths) {
   mkdirSync(dirname(dest), { recursive: true });
   copyFileSync(path, dest);
 }
+// This historical binary predates the public compatibility contract.
+if (host === 'workerd') {
+  writeFileSync(
+    join(cwd, 'tools/generator/standard.json'),
+    JSON.stringify({ compatibilityDate: '2026-12-16', compatibilityFlags: [] }),
+  );
+}
+const nodeMajor = JSON.parse(
+  readFileSync(join(cwd, 'packages/node/package.json'), 'utf8'),
+).version.split('.')[0];
+const maintained = host === 'node' && nodeMajor !== '26';
 const file = join(cwd, 'pnpm-workspace.yaml');
 let catalog = readFileSync(file, 'utf8');
-for (const [name, version] of Object.entries(cases[host])) {
-  const key = name.startsWith('@') ? `'${name}'` : name;
+for (const [name, version] of Object.entries(cases[host]!)) {
+  const key = maintained ? 'node26' : name.startsWith('@') ? `'${name}'` : name;
   const lines = catalog.split('\n');
   const found = lines.filter((line) => line.startsWith(`  ${key}: `));
   strictEqual(found.length, 1, name);
-  catalog = catalog.replace(found[0], `  ${key}: ${version}`);
+  catalog = catalog.replace(
+    found[0]!,
+    `  ${key}: ${maintained ? 'npm:@types/node@' : ''}${version}`,
+  );
 }
 writeFileSync(file, catalog);
-const run = (...args) => execFileSync('pnpm', args, { cwd, stdio: 'inherit' });
+const run = (...args: string[]) =>
+  execFileSync('pnpm', args, { cwd, stdio: 'inherit' });
 run('install', '--ignore-scripts', '--no-frozen-lockfile');
 run('build');
 const metadata = JSON.parse(
-  readFileSync(join(cwd, 'packages', host, 'dist/versions.json'), 'utf8'),
+  readFileSync(
+    join(
+      cwd,
+      'packages',
+      host,
+      maintained ? 'lines/26' : '',
+      'dist/versions.json',
+    ),
+    'utf8',
+  ),
 );
-for (const [name, value] of Object.entries(cases[host]))
+for (const [name, value] of Object.entries(cases[host]!))
   strictEqual(metadata.inputs[name], value);
 const snapshot = 'apps/cli/dist/coverage.json';
 const diff = JSON.parse(

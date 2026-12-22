@@ -9,7 +9,7 @@ import node from '../../packages/node/package.json' with { type: 'json' };
 import web from '../../packages/web/package.json' with { type: 'json' };
 import workerd from '../../packages/workerd/package.json' with { type: 'json' };
 import { upstream, webInputs } from '../dom/generate.ts';
-import { lineSource, lines, projectNodeLines } from './node.ts';
+import { projectNodeLines } from './node.ts';
 import { node as types, undici } from './node-source.ts';
 import { projectWeb } from './web.ts';
 import { projectWorkerd, workerInputs } from './workerd.ts';
@@ -25,15 +25,6 @@ export const hosts = {
   node: {
     pkg: node,
     inputs: () => ({
-      lines: Object.fromEntries(
-        lines.map((line) => {
-          const { node, undici } = lineSource(line);
-          return [
-            line,
-            { '@types/node': node.version, 'undici-types': undici.version },
-          ];
-        }),
-      ),
       '@types/node': types.version,
       'undici-types': undici.version,
     }),

@@ -17,12 +17,16 @@ const files = (dir: string) =>
     .filter((file) => file.isFile())
     .map((file) => resolve(file.parentPath, file.name));
 const packages = ['web', 'node', 'workerd'];
-const outputs = packages.flatMap((name) => files(`packages/${name}/dist`));
+const outputs = [
+  ...packages.flatMap((name) => files(`packages/${name}/dist`)),
+  ...files('packages/node/lines'),
+];
 
 it('marks maintained sources after any shebang', () => {
   const sources = [
     '.pnpmfile.mjs',
-    'tools/matrix.mjs',
+    'tools/matrix.ts',
+    ...files('tools/release'),
     ...files('apps/cli/src'),
     ...files('test'),
     ...files('tools/generator'),
@@ -55,8 +59,9 @@ it('keeps upstream notices and marks generated code consistently', () => {
       const dependency = file.includes(`${sep}undici${sep}`)
         ? 'undici'
         : 'node';
-      const line = file.replaceAll(sep, '/').match(/dist\/(v\d+\/)/)?.[1] ?? '';
-      const notice = `dist/${line}${dependency}-LICENSE.txt`;
+      const line =
+        file.replaceAll(sep, '/').match(/node\/(lines\/\d+\/)/)?.[1] ?? '';
+      const notice = `${line}dist/${dependency}-LICENSE.txt`;
       const copyright = readFileSync(`packages/node/${notice}`, 'utf8').match(
         /Copyright .+/,
       )![0];
@@ -121,6 +126,10 @@ it('does not add ambient names, modules or standard libraries to an importing pr
     const inputs = files(`packages/${name}/dist`).filter((p) =>
       /\.d\.c?ts$/.test(p),
     );
+    if (name === 'node')
+      inputs.push(
+        ...files('packages/node/lines').filter((p) => /\.d\.c?ts$/.test(p)),
+      );
     expect(check(inputs, lib), name).toEqual(check([], lib));
   }
 }, 30000);

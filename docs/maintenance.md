@@ -43,10 +43,9 @@ the staged consumer before replacing outputs.
   Check WebRef, MDN and other generator inputs together with the pinned revision.
 - **Node** loads the declaration program from the installed `@types/node`
   entry point. Run the projection separately for each supported major.
-  The catalog aliases `node22` and `node24` select older lines and resolve
-  each line's own Undici dependency. Keep the default line stable within
-  a major release of the library. Before switching defaults, preserve the
-  old one as a versioned subpath and run the runtime probes on both.
+  The active major ships from `packages/node/dist`. The catalog aliases
+  in `packages/node/versions.json` produce complete, independently packed
+  trees in `packages/node/lines/<major>`. Each uses its own Undici.
   Every canonical `node:` module gets a subpath through the
   package wildcard. The adapter groups split module declarations, preserves
   CommonJS export assignments and rewrites module specifiers to relative
@@ -57,7 +56,7 @@ the staged consumer before replacing outputs.
   symbols, ambient modules and loaded libraries against an empty project.
 - **Cloudflare** pairs workers-types and workerd by release suffix. The
   adapter converts ambient modules to external modules, probes actual global and native
-  export names under the release compatibility date, and runs the emitted
+  export names under the pinned compatibility date, and runs the emitted
   modules inside workerd. Keep the two versions together. Check the bundled
   upstream notice against the matching workerd release when upgrading.
 - **CLI** indexes all profiles. Use `pnpm hostlib explain node/fs/promises readFile`
@@ -100,8 +99,8 @@ interfaces. They also exercise failures for unrecognized source structures.
 The CI matrix also installs independently pinned releases in temporary
 workspaces. Each job changes one host, confirms the resolved versions,
 compares coverage and runs the complete consumer pack test. Reproduce
-with `node tools/matrix.mjs web`, `node tools/matrix.mjs node` or
-`node tools/matrix.mjs workerd`. Refresh the pins periodically.
+with `node tools/matrix.ts web`, `node tools/matrix.ts node` or
+`node tools/matrix.ts workerd`. Refresh the pins periodically.
 
 ## Reviewing coverage
 
@@ -132,17 +131,19 @@ JavaScript and compile installed declarations with library checking enabled.
 
 ## Release policy
 
-Version each npm package independently, starting at `0.1.0`. Before 1.0,
-reserve patches for compatible fixes and bump the minor for additions or
-breaking changes. From 1.0, bump the major for breaking changes and the
-minor for compatible additions. Treat narrower parameter types, changed
-overload resolution, removed paths and higher compiler requirements as
-potential breaking changes. Document migrations before releasing.
+The upstream synchronizer versions each affected package once. It compares
+the old and candidate inputs, profiles, declaration statements and exported
+symbols. Optional interface additions undergo bidirectional TypeScript
+assignability checks. Reordered overloads, removed APIs, altered existing
+signatures and unclassified changes stop the run. Additions increment the
+minor, compatible refreshes increment the patch, and a change to the bundled
+index increments the CLI. New Node majors start at major.0.0. Changes to
+the standard Worker date or flags require a reviewed major release.
 
-Review the proposed versions and generated diffs on each release PR.
-Release Please updates the package manifest and any corresponding version
-records in the host and CLI. Release the CLI independently when its bundled
-index changes. See [Publishing](publishing.md) for the first release and retries.
+For a maintainer-authored release, update the package version in the same
+change and run `pnpm build`. Use `packages/node/versions.json` for maintenance
+lines. The scheduled reconciler processes outstanding versions before new
+updates. See [Publishing](publishing.md).
 
 ## Licensing
 
@@ -162,36 +163,11 @@ publishing.
 
 ## Dependency automation
 
-On GitHub, `.github/workflows/refresh.yaml` handles pushes by
-`renovate[bot]` to `renovate/**`. It regenerates and tests the packages,
-then commits only generated paths and pushes without force. A concurrent
-branch update can reject the push. Rebuild against the new head in that case.
-A failing generation leaves the dependency update for manual review.
-The ordinary pull request workflow has read-only permissions.
-
-Enable Actions and allow the bot to write to its update branches. For
-unattended follow-up checks, configure `HOSTLIB_RENOVATE_TOKEN` with
-repository contents write access. The fallback GitHub token can suppress
-follow-up workflow runs. See [GitHub's triggering rules](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/trigger-a-workflow).
-Do not give untrusted pull requests access to write credentials.
-
-On a self-hosted forge, configure the Renovate operator to run the following
-branch task in an isolated trusted runner with Node and pnpm. Restrict the
-global command allowlist to this exact command and this repository. This
-keeps regenerated files in Renovate's own commit. Use one writer per branch.
-
-```json
-{
-  "postUpgradeTasks": {
-    "executionMode": "branch",
-    "commands": ["pnpm install --ignore-scripts --frozen-lockfile && pnpm test && pnpm test:pack"],
-    "fileFilters": ["packages/*/dist/**", "apps/cli/dist/**"]
-  }
-}
-```
-
-Run the same drift check on every proposed merge on that forge. GitHub
-Actions configuration alone does not enable CI on a separate Git server.
+The scheduled release workflow owns host inputs. Renovate handles unrelated
+tooling. Keep the registry resolver, patch validation and host inputs in sync
+when adding a dependency. Release jobs operate on the GitHub main branch.
+Use the same verification gates on mirrors. The workflow does not write
+to other remotes.
 
 ## Reviewing Node updates
 

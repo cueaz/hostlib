@@ -23,6 +23,7 @@ export const verifyNodePackage = (cwd: string, paths: string[]) => {
     const node = line ? lineSource(line).node : current;
     const prefix = line ? `v${line}/` : '';
     const local = (id: string) => id.replace(':', `/${prefix}`);
+    const pkg = line ? `hostlib-node${line}` : '@hostlib/node';
     const config = { ...options, typeRoots: [join(node.root, '..')] };
     using api = new API();
     using source = api.createProgram([node.index], config);
@@ -47,7 +48,7 @@ export const verifyNodePackage = (cwd: string, paths: string[]) => {
     );
 
     const tests = modules.map((name, i) => {
-      const path = `@hostlib/${local(name)}`;
+      const path = `${pkg}/${name.slice(5)}`;
       return `type Native${i} = typeof import('${name}'); type Local${i} = typeof import('${path}');`;
     });
     writeFileSync(file, tests.join('\n'));
@@ -69,10 +70,10 @@ export const verifyNodePackage = (cwd: string, paths: string[]) => {
     };
     for (const [i, name] of modules.entries())
       deepStrictEqual(keys(2 * i + 1), keys(2 * i), name);
-    imports.push(...modules.map((n) => `import '@hostlib/${local(n)}';`));
-    const runtime = join(cwd, 'node-runtime.mjs');
-    copyFileSync('test/node-runtime.mjs', runtime);
-    execFileSync(process.execPath, [runtime, prefix], {
+    imports.push(...modules.map((n) => `import '${pkg}/${n.slice(5)}';`));
+    const runtime = join(cwd, 'node-runtime.ts');
+    copyFileSync('test/node-runtime.ts', runtime);
+    execFileSync(process.execPath, [runtime, pkg], {
       cwd,
       stdio: 'inherit',
     });

@@ -5,6 +5,7 @@
       "**",
       "!!apps/*/dist",
       "!!packages/*/dist",
+      "!!packages/node/lines",
       "!!tools/dom/.build-*",
       "!!packages/.stage-*"
     ]

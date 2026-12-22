@@ -1,6 +1,0 @@
-{
-  "apps/cli": "0.0.0",
-  "packages/node": "0.0.0",
-  "packages/web": "0.0.0",
-  "packages/workerd": "0.0.0"
-}

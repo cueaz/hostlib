@@ -1,0 +1,7 @@
+{
+  "version": "24.0.0",
+  "inputs": {
+    "@types/node": "24.19.5",
+    "undici-types": "7.24.6"
+  }
+}

@@ -1,61 +1,64 @@
 # Publishing hostlib
 
-The private workspace has four independent npm releases.
+## First publication
 
-| Directory | npm name | Git tag example | Candidate |
-| --- | --- | --- | --- |
-| apps/cli | hostlib | hostlib-v0.1.0 | cli.tgz |
-| packages/web | @hostlib/web | web-v0.1.0 | web.tgz |
-| packages/node | @hostlib/node | node-v0.1.0 | node.tgz |
-| packages/workerd | @hostlib/workerd | workerd-v0.1.0 | workerd.tgz |
+Use a successful main-branch **check** run. Download its candidates artifact.
+Keep that commit on main until the initial registry check completes. Publish
+the four RC tarballs in `bootstrap/` exactly as downloaded using an npm account with
+access to the names and 2FA enabled.
 
-Release Please reads conventional commits affecting each package directory.
-Keep generated outputs in the commit that changes the API. Check the proposed
-version, changelog, package metadata and generated API diff before merging.
-For the initial release the manifest starts at 0.0.0 and the initial version
-is 0.1.0. Never publish the workspace root.
+| npm package | First tarball | Version policy |
+| --- | --- | --- |
+| `@hostlib/node` | `node.tgz` | Node major, independent minor and patch |
+| `@hostlib/web` | `web.tgz` | SemVer for the Web API snapshot |
+| `@hostlib/workerd` | `workerd.tgz` | SemVer for a fixed date and flags |
+| `hostlib` | `cli.tgz` | SemVer for the CLI and bundled index |
 
-## First publish
+Use `npm publish ./bootstrap/node.tgz --access public --tag next` and repeat
+for the other three names. The workflow compares each RC byte-for-byte
+and publishes the stable releases through OIDC. It also handles
+the remaining Node tarballs with maintenance tags. Never publish an older
+major using the default tag.
 
-1. Confirm npm ownership and write access to the unscoped name and the
-   organization. Enable GitHub Actions and allow Actions to create release
-   PRs. Set the repository variable `HOSTLIB_RELEASES` to `bootstrap`.
-   Leaving the variable unset disables release jobs.
-2. Push a qualifying change to main. Review and merge the release PR for each
-   package. The release workflow creates a draft and tag, verifies the tagged
-   commit, and uploads an artifact named `candidates-<release-id>-<attempt>`.
-   In bootstrap mode a push stops before npm publication.
-3. Download the artifact for that draft. Check the tag, commit, package
-   name and version. Publish **only the matching tarball** from the table,
-   using an authenticated npm account with 2FA. For example, run
-   `npm publish ./web.tgz --access public` for a Web release.
-   [Staged publishing](https://docs.npmjs.com/staged-publishing/) also works
-   with maintainer approval. Staging a new package creates a public placeholder.
-4. Run the release workflow on main with the draft's numeric `release_id`.
-   Bootstrap mode on a manual run verifies the existing registry bytes and
-   finalizes the draft. A missing registry version fails without publishing.
-5. Before the next release, configure [npm trusted publishing](https://docs.npmjs.com/trusted-publishers/)
-   for each package using the owner and repository from its `repository.url`,
-   workflow `release.yaml` and permission to publish. Leave the environment blank.
-   Complete the first OIDC publication within two days of creating each
-   configuration. An expired configuration must be recreated. Switch
-   `HOSTLIB_RELEASES` to `publish` when all affected packages are ready.
+Configure [npm trusted publishing](https://docs.npmjs.com/trusted-publishers/)
+once on each npm name for GitHub Actions, the owner and repository in the
+manifest, workflow `release.yaml`, and no environment. Enable publication. Complete all four registrations in the same session.
+New trusted publishers need their first OIDC publish within two days. The
+next scheduled run starts within eight hours under normal scheduling.
+Use **Run workflow** with `retry` to start immediately if necessary.
+Allow GitHub Actions to push a fast-forward commit to main and create
+releases. A ruleset requiring human approval on every push blocks this path.
 
-## Subsequent releases
+## Routine operation
 
-Merging a release PR triggers verification and publication. The publishing
-job has OIDC permission and read-only repository access. It downloads the
-verified candidate and checks its manifest and tag. It runs no checkout
-or project scripts. The registry version must match the archive's SHA-512
-integrity and byte contents before the draft becomes public.
+The scheduler checks Node at 01:17 UTC, Web at 09:17 and workerd at 17:17.
+Manual runs default to `verify`, which exercises the build and runtime
+matrix with publication and repository writes disabled. Choose `retry`
+to resume an unfinished batch. Set the repository
+variable `HOSTLIB_RELEASES` to `paused` for maintenance. Remove it to resume.
 
-If publication or finalization fails, inspect the draft and dispatch the
-same numeric ID on main. A matching registry version is reused. A different
-archive at the same version stops the job. Resolve the discrepancy and
-issue a new version if needed. Never move a published tag. If a batch fails,
-resume each remaining draft separately.
+A missing first version waits for the maintainer. An existing version must
+match the tested archive byte for byte. Each remaining outstanding version
+is reconciled before considering further dependency updates. Do not move or
+recreate version tags. The scheduler uses finalized GitHub release tags as
+its completion record.
 
-For a local rehearsal, run `HOSTLIB_CANDIDATES=dist/candidates pnpm test:pack`.
-Then run `bash test/release.sh dist/candidates` to exercise release planning,
-registry conflicts, retries, and finalization against local fixtures. Neither
-command publishes a package.
+The resolver selects stable non-deprecated registry releases at least
+48 hours old. It pins the Microsoft DOM generator by commit, pairs the
+Workers packages by date and patch, and tracks Node lines independently.
+The compiler compares the previous and candidate declarations. An uncertain
+change fails closed. Inspect the failing run and submit a reviewed migration
+when a change cannot be classified safely.
+
+Read-only jobs build, pack, install and test the candidates. A separate job
+validates the patch and commits it only if main is unchanged. The OIDC job
+receives the tested archives without checking out the project. It checks
+metadata, publishes missing versions and verifies SHA-512 and the downloaded
+bytes. GitHub releases follow successful verification. One workflow runs at
+a time. A rejected push is retried from the new head on a later run.
+
+## Rehearsal
+
+Run `HOSTLIB_CANDIDATES=dist/artifacts pnpm test:pack`, followed by
+`bash test/release.sh dist/artifacts`. The latter executes the publishing
+step against local registry and GitHub fixtures without network writes.

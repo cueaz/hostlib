@@ -35,6 +35,9 @@ it('discovers new nested built-ins and merged declarations after an upstream upd
     'pnpm-workspace.yaml',
     'tools/dom/generate.ts',
     'packages/node/package.json',
+    'packages/node/versions.json',
+    'packages/node/README.md',
+    'LICENSE',
     'packages/web/package.json',
     'packages/workerd/package.json',
   ])

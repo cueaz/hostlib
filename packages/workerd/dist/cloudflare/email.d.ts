@@ -1,6 +1,6 @@
 /**
  * @license
- * Adapted from @cloudflare/workers-types@5.20261217.1/index.d.ts
+ * Adapted from workerd@1.20261217.1/2026-12-17.d.ts
  * Copyright (c) Cloudflare. All rights reserved.
  * Copyright (c) Microsoft Corporation. All rights reserved.
  * Modifications Copyright 2026-present cueaz
@@ -9,7 +9,7 @@
  */
 import type { EmailMessage, ReadableStream } from '../globals.js';
 declare let _EmailMessage: {
-    prototype: EmailMessage;
-    new (from: string, to: string, raw: ReadableStream | string): EmailMessage;
-  };
+        prototype: EmailMessage;
+        new (from: string, to: string, raw: ReadableStream | string): EmailMessage;
+    };
 export { _EmailMessage as EmailMessage };

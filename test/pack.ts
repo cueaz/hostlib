@@ -18,6 +18,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { hostNames } from '../tools/generator/hosts.ts';
+import { lines, maintenance } from '../tools/generator/node.ts';
 import { verifyWorker } from '../tools/generator/workerd.ts';
 import { verifyNodePackage } from './node-modules.ts';
 
@@ -64,10 +65,19 @@ for (const name of packages) {
   );
 }
 compare(baseline);
+const older = new Map<string, string>();
+for (const line of lines) {
+  const base = resolve('packages/node/lines', String(line));
+  execFileSync('pnpm', ['pack', '--pack-destination', cwd], {
+    cwd: base,
+    stdio: 'inherit',
+  });
+  older.set(`hostlib-node-${maintenance[line]}.tgz`, `hostlib-node${line}`);
+}
 
 writeFileSync(join(cwd, 'package.json'), '{"private":true,"type":"module"}');
 const archives = readdirSync(cwd)
-  .filter((file) => file.endsWith('.tgz'))
+  .filter((file) => file.endsWith('.tgz') && !older.has(file))
   .map((file) => join(cwd, file));
 deepStrictEqual(archives.length, packages.length);
 const env = { ...process.env };
@@ -86,6 +96,37 @@ execFileSync(
   ],
   { cwd, env, stdio: 'inherit' },
 );
+for (const [tarball, alias] of older) {
+  const dir = join(cwd, 'node_modules', alias);
+  mkdirSync(dir);
+  execFileSync('tar', [
+    '-xzf',
+    join(cwd, tarball),
+    '--strip-components=1',
+    '-C',
+    dir,
+  ]);
+  const pkg = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8'));
+  const line = pkg.version.split('.')[0];
+  deepStrictEqual(pkg.name, '@hostlib/node');
+  deepStrictEqual(pkg.version, maintenance[line]);
+  ok(!pkg.scripts);
+  const expected = resolve('packages/node/lines', line);
+  deepStrictEqual(
+    files(dir).map((f) => f.slice(dir.length)),
+    files(expected).map((f) => f.slice(expected.length)),
+  );
+  deepStrictEqual(
+    pkg,
+    JSON.parse(readFileSync(join(expected, 'package.json'), 'utf8')),
+  );
+  for (const path of files(expected))
+    if (path !== join(expected, 'package.json'))
+      deepStrictEqual(
+        readFileSync(path),
+        readFileSync(join(dir, path.slice(expected.length))),
+      );
+}
 for (const name of packages) {
   const dir = installed(name);
   const pkg = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8'));
@@ -135,7 +176,25 @@ const manifest = JSON.parse(
 verifyWorker(join(installed('workerd'), 'dist'), manifest);
 
 const coverage = verifyNodePackage(cwd, Object.keys(manifest));
-const examples: string[] = [];
+const example = join(cwd, 'lines.mts');
+writeFileSync(
+  example,
+  `import * as fs22 from 'hostlib-node22/fs';
+import { globals as node22 } from 'hostlib-node22/globals';
+import * as fs24 from 'hostlib-node24/fs';
+import { globals as node24 } from 'hostlib-node24/globals';
+
+fs24.mkdtempDisposableSync('cache');
+node24.process.getBuiltinModule('fs').mkdtempDisposableSync('cache');
+// @ts-expect-error Node 22 lacks disposable temporary directories.
+fs22.mkdtempDisposableSync('cache');
+// @ts-expect-error Nested imports must resolve within the same Node line.
+node22.process.getBuiltinModule('fs').mkdtempDisposableSync('cache');
+// @ts-expect-error Versioned subpaths must keep their private scope hidden.
+await import('hostlib-node22/_internal/scope');
+`,
+);
+const examples: string[] = [example];
 for (const doc of [
   'README.md',
   ...packages.map((name) => join(installed(name), 'README.md')),
@@ -349,6 +408,11 @@ fetch('https://example.test');`,
 if (process.env.HOSTLIB_CANDIDATES) {
   const dest = process.env.HOSTLIB_CANDIDATES;
   mkdirSync(dest, { recursive: true });
+  for (const [tarball, alias] of older)
+    copyFileSync(
+      join(cwd, tarball),
+      join(dest, `${alias.replace('hostlib-', '')}.tgz`),
+    );
   for (const name of packages) {
     const pkg = JSON.parse(
       readFileSync(join(installed(name), 'package.json'), 'utf8'),

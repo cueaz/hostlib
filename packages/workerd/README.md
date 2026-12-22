@@ -87,7 +87,8 @@ Install the optional CLI and its code generation peers to produce a local
 profile for your deployment.
 
 ```sh
-npm install -D hostlib typescript@7.1.2 workerd@1.20261217.1
+npm view hostlib peerDependencies
+npm install -D hostlib typescript workerd
 npx hostlib workerd --date 2025-05-01 --flag nodejs_compat --out ./worker-api
 ```
 
@@ -98,5 +99,7 @@ Deployment bindings remain specific to your application.
 
 ## Versions
 
-The package follows its own release cycle. See `dist/versions.json` in the
+The package uses semantic versions. Its default date and flags are pinned
+within a major. An update to the runtime alone cannot advance your profile.
+Pin the CLI and its peers in the project lockfile for reproducible profiles. See `dist/versions.json` in the
 installed package for the exact inputs used to generate its declarations.

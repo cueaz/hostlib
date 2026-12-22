@@ -17,6 +17,7 @@ import { discoverProfiles } from '../tools/generator/web.ts';
 import {
   projectWorkerd,
   standard,
+  standardTypes,
   validateProfile,
 } from '../tools/generator/workerd.ts';
 
@@ -41,10 +42,10 @@ it('requires explicit review of every change to the standard exclusions', () => 
 it('detects omitted worker bindings even when the transformed module is internally consistent', () => {
   using api = new API();
   const entries = projectWorkerd(api).slice(1);
-  using program = api.createProgram(
-    ['node_modules/@cloudflare/workers-types/index.d.ts'],
-    options,
-  );
+  using tmp = mkdtempDisposableSync(join(tmpdir(), 'worker-source-'));
+  const file = join(tmp.path, 'index.d.ts');
+  writeFileSync(file, standardTypes().raw);
+  using program = api.createProgram([file], options);
   const workers = entries.find((e) => e.native === 'cloudflare:workers')!
     .surface.exports;
   const socket = entries.find((e) => e.native === 'cloudflare:sockets')!;

@@ -1,0 +1,30 @@
+{
+  "name": "@hostlib/node",
+  "version": "22.0.0",
+  "description": "Isolated Node.js API contracts",
+  "license": "MIT",
+  "author": "cueaz",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/cueaz/hostlib.git",
+    "directory": "packages/node"
+  },
+  "type": "module",
+  "publishConfig": {
+    "access": "public"
+  },
+  "exports": {
+    "./_internal/*": null,
+    "./globals": {
+      "types": "./dist/globals.d.ts",
+      "default": "./dist/globals.js"
+    },
+    "./*": {
+      "types": "./dist/*.d.cts",
+      "default": "./dist/*.js"
+    }
+  },
+  "files": [
+    "dist"
+  ]
+}

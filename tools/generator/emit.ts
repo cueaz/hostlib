@@ -23,13 +23,14 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import type { API } from 'typescript/sync';
 import type { Entry } from './graph.ts';
 import { type Host, hosts } from './hosts.ts';
+import { lineSource, lines, maintenance } from './node.ts';
 import { runtimeModule } from './runtime.ts';
 import { verify } from './verify.ts';
 import { verifyWorker } from './workerd.ts';
 
 const packages = fileURLToPath(new URL('../../packages/', import.meta.url));
 
-type PackageName = Host | 'cli';
+type PackageName = Host | 'cli' | 'lines';
 
 const write = (path: string, text: string) => {
   mkdirSync(dirname(path), { recursive: true });
@@ -116,6 +117,7 @@ const compileCli = (dir: string) => {
       '--strict',
       '--types',
       'node',
+      '--resolveJsonModule',
       '--rewriteRelativeImportExtensions',
       '--outDir',
       build,
@@ -159,14 +161,26 @@ const stage = async (api: API, dir: string, entries: Entry[]) => {
       join(dir, host, 'dist/versions.json'),
       `${JSON.stringify(metadata, null, 2)}\n`,
     );
-    const outputs = Object.entries(pkg.exports).flatMap(([pattern, output]) => {
-      if (!output) return [];
+    const exports: Record<string, { types: string; default: string } | null> = {
+      ...pkg.exports,
+    };
+    if (host === 'node') {
       if (
-        host === 'node' &&
-        /^\.\/v\d+\/globals$/.test(pattern) &&
-        !byPath.has(host + pattern.slice(1))
+        !hosts.node
+          .inputs()
+          ['@types/node'].startsWith(`${pkg.version.split('.')[0]}.`)
       )
-        return [];
+        throw new Error('Node package major mismatch');
+      for (const line of lines) {
+        if (!byPath.has(`node/v${line}/globals`)) continue;
+        exports[`./v${line}/globals`] = {
+          types: `./dist/v${line}/globals.d.ts`,
+          default: `./dist/v${line}/globals.js`,
+        };
+      }
+    }
+    const outputs = Object.entries(exports).flatMap(([pattern, output]) => {
+      if (!output) return [];
       if (!pattern.endsWith('/*')) return [{ key: pattern, output }];
       const prefix = pattern.slice(0, -1);
       const root = host + prefix.slice(1);
@@ -174,7 +188,7 @@ const stage = async (api: API, dir: string, entries: Entry[]) => {
         .filter(
           (e) =>
             e.path.startsWith(root) &&
-            !Object.hasOwn(pkg.exports, `.${e.path.slice(host.length)}`),
+            !Object.hasOwn(exports, `.${e.path.slice(host.length)}`),
         )
         .map((entry) => {
           const name = entry.path.slice(root.length);
@@ -224,6 +238,29 @@ const stage = async (api: API, dir: string, entries: Entry[]) => {
   const probe = join(dir, 'consumer.mts');
   write(probe, checks.join('\n'));
   verify(api, probe, published, entries);
+  for (const line of lines) {
+    if (!manifest[`node/v${line}/globals`]) continue;
+    const base = join(dir, 'lines/dist', String(line));
+    mkdirSync(base, { recursive: true });
+    renameSync(join(dir, `node/dist/v${line}`), join(base, 'dist'));
+    const { node, undici } = lineSource(line);
+    const metadata = {
+      version: maintenance[line],
+      inputs: { '@types/node': node.version, 'undici-types': undici.version },
+    };
+    versions[`@hostlib/node@${line}`] = metadata;
+    write(
+      join(base, 'dist/versions.json'),
+      `${JSON.stringify(metadata, null, 2)}\n`,
+    );
+    const { scripts, ...pkg } = hosts.node.pkg;
+    write(
+      join(base, 'package.json'),
+      `${JSON.stringify({ ...pkg, version: maintenance[line] }, null, 2)}\n`,
+    );
+    copyFileSync(join(packages, 'node/README.md'), join(base, 'README.md'));
+    copyFileSync(join(packages, '../LICENSE'), join(base, 'LICENSE'));
+  }
   if (manifest['workerd/globals'])
     verifyWorker(join(dir, 'workerd/dist'), manifest);
   write(
@@ -255,13 +292,18 @@ export const emit = async (
   const destination = (target: PackageName) =>
     target === 'cli' && root === packages
       ? join(root, '../apps/cli/dist')
-      : join(root, target, 'dist');
+      : target === 'lines'
+        ? join(root, 'node/lines')
+        : join(root, target, 'dist');
   const changed: PackageName[] = [];
   let preserveBackup = false;
   try {
     await stage(api, dir, entries);
     if (targets.includes('cli')) compileCli(dir);
-    for (const target of targets) {
+    const outputs = targets.slice();
+    if (targets.includes('node') && existsSync(join(dir, 'lines/dist')))
+      outputs.push('lines');
+    for (const target of outputs) {
       const dest = destination(target);
       const backup = join(dir, `old-${target}`);
       if (existsSync(dest)) renameSync(dest, backup);

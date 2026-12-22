@@ -27,13 +27,18 @@ when you need a reviewable copy of a specific environment in your repository.
 Node and Web snapshots come from the packages installed in your project.
 
 ```sh
-npm install -D @hostlib/node @hostlib/web
+npm install -D @hostlib/node@24 @hostlib/web
 npx hostlib generate node --version 24
 npx hostlib generate web --profile service-worker
 npx hostlib check node --version 24
 ```
 
-Node supports 22, 24 and 26. Web accepts the final segment of a Web profile
+The Node version must match your installed package. For multiple versions,
+install aliases like `npm install -D hostlib-node22@npm:@hostlib/node@22`.
+The CLI prefers the matching alias when you pass `--version 22`.
+Names such as `node/v22/fs` in the index identify profiles for `explain`
+and `diff`. Import `@hostlib/node/fs` from the chosen major or use
+`hostlib-node22/fs` with that alias. Web accepts the final segment of a Web profile
 from `hostlib list`. The defaults are the installed package's current Node
 line and the Window profile. The output directories default to
 `hostlib/node` and `hostlib/web`. Install a generated package locally with
@@ -131,13 +136,18 @@ Install the versions listed in the CLI's peer dependencies. Use the same
 compatibility date and flags as your deployment.
 
 ```sh
-npm install -D typescript@7.1.2 workerd@1.20261217.1
+npm view hostlib peerDependencies
+npm install -D typescript workerd
 npx hostlib generate workerd --date 2025-05-01 --flag nodejs_compat --out ./worker-api
 ```
 
 Repeat `--flag` for additional flags. Use the same arguments with
-`hostlib check workerd` for CI. Omitting the date selects the standard
-date printed by `hostlib versions`.
+`hostlib check workerd` for CI. Without an explicit date the CLI looks for
+`wrangler.json`, `wrangler.jsonc` or `wrangler.toml` in the current directory.
+Install Wrangler in that project to read its date and flags. Select a named
+environment with `--env production` or a file with `--config <path>`. Explicit
+flags replace the configured list. When no config exists, the default is
+the pinned date printed by `hostlib versions`.
 From the parent directory, import `globals` from `./worker-api/globals.js`
 and native modules from paths such as `./worker-api/cloudflare/sockets.js`.
 The output includes `coverage.json` and `versions.json`.

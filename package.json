@@ -10,7 +10,7 @@
     "build": "node tools/generator/index.ts",
     "check": "pnpm run build && tsc -b && biome check",
     "format": "biome check --write",
-    "test": "pnpm run check && vitest run && bash test/generated.sh",
+    "test": "pnpm run check && vitest run && bash test/generated.sh && bash test/sync.sh",
     "test:pack": "node test/pack.ts",
     "hostlib": "node apps/cli/dist/bin.js",
     "check:generated": "pnpm build && bash tools/generated.sh check"

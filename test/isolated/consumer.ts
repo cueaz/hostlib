@@ -177,17 +177,3 @@ new NonRetryableError('invalid input');
 await import('assets:example');
 // @ts-expect-error Native Cloudflare module declarations stay private.
 await import('cloudflare:sockets');
-
-import * as fs22 from '@hostlib/node/v22/fs';
-import { globals as node22 } from '@hostlib/node/v22/globals';
-import * as fs24 from '@hostlib/node/v24/fs';
-import { globals as node24 } from '@hostlib/node/v24/globals';
-
-fs24.mkdtempDisposableSync('cache');
-node24.process.getBuiltinModule('fs').mkdtempDisposableSync('cache');
-// @ts-expect-error Node 22 lacks disposable temporary directories.
-fs22.mkdtempDisposableSync('cache');
-// @ts-expect-error Nested imports must resolve within the same Node line.
-node22.process.getBuiltinModule('fs').mkdtempDisposableSync('cache');
-// @ts-expect-error Versioned subpaths must keep their private scope hidden.
-await import('@hostlib/node/v22/_internal/scope');

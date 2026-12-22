@@ -63,7 +63,7 @@ uses `@hostlib/web` alone.
 | Package | Use it to | Install |
 | --- | --- | --- |
 | [@hostlib/web](packages/web/README.md) | Type browser pages, workers, and audio worklets | `npm install @hostlib/web` |
-| [@hostlib/node](packages/node/README.md) | Use Node.js built-ins and globals in server modules | `npm install @hostlib/node` |
+| [@hostlib/node](packages/node/README.md) | Use Node.js built-ins and globals in server modules | `npm install @hostlib/node@24` |
 | [@hostlib/workerd](packages/workerd/README.md) | Write Cloudflare Workers with typed bindings | `npm install @hostlib/workerd` |
 | [hostlib](apps/cli/README.md) | Find APIs and compare environments from the terminal | `npm install -D hostlib` |
 
@@ -71,8 +71,9 @@ The libraries ship as ESM with TypeScript declarations. The optional
 `hostlib` CLI can also compare release snapshots and generate a local
 Worker profile for a specific compatibility date and set of flags.
 Use `hostlib generate` to save a local API snapshot and `hostlib check` to
-verify it in CI. Node.js imports default to Node 26. Use paths like
-`@hostlib/node/v22/fs` or `@hostlib/node/v24/fs` for older deployments.
+verify it in CI. Match the Node.js package major to your deployment.
+Use `@hostlib/node@22`, `@hostlib/node@24` or `@hostlib/node@26` and
+keep imports like `@hostlib/node/fs` identical across projects.
 
 ### Configure TypeScript
 

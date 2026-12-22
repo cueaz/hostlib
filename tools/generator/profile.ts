@@ -16,7 +16,7 @@ import { dirname, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { API } from 'typescript/sync';
 import { runtimeModule } from './runtime.ts';
-import { projectWorkerd, release, standard, verifyWorker } from './workerd.ts';
+import { date, projectWorkerd, release, verifyWorker } from './workerd.ts';
 
 export const generateProfile = (args: string[]) => {
   const { values } = parseArgs({
@@ -35,7 +35,7 @@ export const generateProfile = (args: string[]) => {
   )
     throw new Error('Specify --out and either --date or --experimental');
   const profile = {
-    compatibilityDate: values.date ?? standard.compatibilityDate,
+    compatibilityDate: values.date ?? date,
     compatibilityFlags: values.flag ?? [],
     experimental: !!values.experimental,
   };
@@ -53,11 +53,17 @@ export const generateProfile = (args: string[]) => {
     writeFileSync(`${base}.d.ts`, entry.text);
     writeFileSync(`${base}.js`, runtimeModule(entry));
   }
-  for (const name of ['LICENSE', 'workerd-LICENSE.txt'])
-    copyFileSync(
-      new URL(name === 'LICENSE' ? '../../LICENSE' : name, import.meta.url),
-      join(dir, name),
-    );
+  const license = new URL('../../LICENSE', import.meta.url);
+  copyFileSync(
+    existsSync(license)
+      ? license
+      : new URL('../../../../LICENSE', import.meta.url),
+    join(dir, 'LICENSE'),
+  );
+  copyFileSync(
+    new URL('./workerd-LICENSE.txt', import.meta.url),
+    join(dir, 'workerd-LICENSE.txt'),
+  );
   const json = (file: string, value: unknown) =>
     writeFileSync(join(dir, file), `${JSON.stringify(value, null, 2)}\n`);
   json('package.json', { private: true, type: 'module' });

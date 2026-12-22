@@ -26,3 +26,6 @@ catalog:
   'webidl2': 24.5.0
 
 catalogMode: strict
+
+allowBuilds:
+  workerd: false

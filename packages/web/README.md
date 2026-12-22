@@ -77,5 +77,7 @@ worker or add browser features. Check availability in your target browsers.
 
 ## Versions
 
-The package follows its own release cycle. See `dist/versions.json` in the
+The package uses semantic versions. Compatible API additions get a minor
+release. A new browser release does not change installed declarations.
+Commit your lockfile to share the same snapshot across development and CI. See `dist/versions.json` in the
 installed package for the exact inputs used to generate its declarations.

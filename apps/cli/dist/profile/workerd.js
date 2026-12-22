@@ -14,6 +14,7 @@ import { analyze } from './graph.js';
 import { auditGlobals, auditWorker } from './inventory.js';
 import { attribution } from './notices.js';
 import { options, validate } from './program.js';
+import profileDefaults from './standard.json' with { type: 'json' };
 const metadata = (name) => JSON.parse(readFileSync(new URL(import.meta.resolve(`${name}/package.json`)), 'utf8')).version;
 const version = () => metadata('@cloudflare/workers-types');
 export const release = metadata('workerd');
@@ -23,11 +24,8 @@ const releaseDate = (v) => {
         throw new Error(`Unknown Cloudflare version format: ${v}`);
     return { date: `${match[1]}-${match[2]}-${match[3]}`, patch: match[4] };
 };
-const { date, patch } = releaseDate(release);
-export const standard = {
-    compatibilityDate: date,
-    compatibilityFlags: [],
-};
+export const { date, patch } = releaseDate(release);
+export const standard = profileDefaults;
 export const validateProfile = (profile) => {
     const { compatibilityDate: day, compatibilityFlags: flags } = profile;
     if (!/^\d{4}-\d{2}-\d{2}$/.test(day) ||
@@ -44,8 +42,7 @@ export const validateProfile = (profile) => {
 export const workerInputs = () => ({
     '@cloudflare/workers-types': version(),
     workerd: release,
-    compatibilityDate: date,
-    compatibilityFlags: [],
+    ...standard,
 });
 export const runWorker = (script, modules = {}, profile = standard) => {
     validateProfile(profile);
@@ -87,15 +84,11 @@ export default { async test(){
         source: `workerd@${release}/${path}.d.ts`,
     };
 };
-const standardTypes = () => {
+export const standardTypes = () => {
     const declarations = releaseDate(version());
     if (date !== declarations.date || patch !== declarations.patch)
         throw new Error('Update workerd and workers-types together');
-    const url = new URL('./index.d.ts', import.meta.resolve('@cloudflare/workers-types/package.json'));
-    return {
-        raw: readFileSync(url, 'utf8'),
-        source: `@cloudflare/workers-types@${version()}/index.d.ts`,
-    };
+    return runtimeTypes(standard);
 };
 const inspect = (profile) => JSON.parse(runWorker(`
 import * as workers from 'cloudflare:workers';
@@ -213,6 +206,12 @@ export const readWorkers = (api, raw) => {
 export const projectWorkerd = (api, profile) => {
     const { source, raw } = profile ? runtimeTypes(profile) : standardTypes();
     const { isolated, namespace, types, native, modules } = readWorkers(api, raw);
+    if (!profile) {
+        const reference = readWorkers(api, readFileSync(new URL('./index.d.ts', import.meta.resolve('@cloudflare/workers-types/package.json')), 'utf8'));
+        for (const id of reference.modules.keys())
+            if (!modules.has(id))
+                throw new Error(`Review Workers module for the pinned date: ${id}`);
+    }
     const runtime = inspect(profile ?? standard);
     const notice = profile ? 'workerd-LICENSE.txt' : 'dist/workerd-LICENSE.txt';
     using dir = mkdtempDisposableSync(join(tmpdir(), 'hostlib-cf-'));

@@ -13,7 +13,7 @@ the parser keeps a plain `string` or `Uint8Array` interface.
 ## Install
 
 ```sh
-npm install @hostlib/node
+npm install @hostlib/node@24
 ```
 
 Use ESM with NodeNext or a bundler that understands package exports. The
@@ -90,12 +90,13 @@ const text = await readText('package.json', node.AbortSignal.timeout(5000));
 
 ## Compatibility
 
-Choose the import path for your deployment. Unversioned paths target Node
-26. For Node 22 or 24, add `v22/` or `v24/` to every import in the adapter.
+Install the major matching your deployment. Node 22, 24 and 26 have
+separate releases of the same package. For example, use
+`npm install @hostlib/node@24` and keep the same imports when upgrading.
 
 ```ts
-import { globals as node } from '@hostlib/node/v24/globals';
-import { readFile } from '@hostlib/node/v24/fs/promises';
+import { globals as node } from '@hostlib/node/globals';
+import { readFile } from '@hostlib/node/fs/promises';
 
 const config = await readFile('config.json', {
   encoding: 'utf8',
@@ -103,9 +104,9 @@ const config = await readFile('config.json', {
 });
 ```
 
-Each line uses its own `@types/node` and Undici declarations. Selecting
-a line changes what TypeScript accepts. It does not switch the running
-Node.js version or install a polyfill.
+Each major includes its own Undici types. To use several majors together,
+install an npm alias such as `npm install node22@npm:@hostlib/node@22`
+and import `node22/fs`. The running Node.js version is unchanged.
 
 Each built-in entry re-exports the native module. The available paths follow
 the `node:` declarations in the package's version of `@types/node`. Check
@@ -117,5 +118,5 @@ when their runtime objects are identical.
 
 ## Versions
 
-The package follows its own release cycle. See `dist/versions.json` in the
+The package major tracks Node.js. Minor and patch releases are independent. See `dist/versions.json` in the
 installed package for the exact inputs used to generate its declarations.

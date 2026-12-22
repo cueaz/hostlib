@@ -239,7 +239,16 @@ export declare const globals: Globals;
   return entries;
 };
 
-export const lines = [22, 24] as const;
+export const maintenance: Record<string, string> = JSON.parse(
+  readFileSync(
+    new URL('../../packages/node/versions.json', import.meta.url),
+    'utf8',
+  ),
+);
+export const lines = Object.keys(maintenance).map(Number);
+for (const line of lines)
+  if (!Number.isSafeInteger(line) || !maintenance[line]?.startsWith(`${line}.`))
+    throw new Error(`Invalid Node maintenance line ${line}`);
 export const lineSource = (line: number) => {
   const source = nodeSource(`node${line}`);
   if (!source.node.version.startsWith(`${line}.`))

@@ -6,8 +6,9 @@
 import { createHash } from 'node:crypto';
 import { copyFileSync, cpSync, existsSync, lstatSync, mkdirSync, mkdtempDisposableSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync, } from 'node:fs';
 import { createRequire } from 'node:module';
-import { dirname, join, relative, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
+import { deployment } from './wrangler.js';
 const marker = '.hostlib.sha256';
 const json = (file, value) => writeFileSync(file, `${JSON.stringify(value, null, 2)}\n`);
 const digest = (dir) => {
@@ -41,9 +42,19 @@ const snapshot = (host, selector, dir) => {
     if (web && !/^[a-z]+(-[a-z]+)*$/.test(profile))
         throw new Error('Invalid web profile');
     const project = createRequire(resolve('package.json'));
+    if (!web && selector !== undefined && !/^\d+$/.test(selector))
+        throw new Error(`Unsupported Node version: ${selector}`);
     let runtime;
     try {
-        runtime = project.resolve(`${name}/${entry}`);
+        let module = name;
+        if (!web && selector) {
+            try {
+                project.resolve(`hostlib-node${selector}/globals`);
+                module = `hostlib-node${selector}`;
+            }
+            catch { }
+        }
+        runtime = project.resolve(`${module}/${entry}`);
     }
     catch (cause) {
         throw new Error(`Cannot resolve ${name}/${entry}. Install ${name} and check the selected profile.`, { cause });
@@ -74,15 +85,11 @@ const snapshot = (host, selector, dir) => {
     else {
         const major = versions.inputs['@types/node'].split('.')[0];
         const line = selector ?? major;
-        const { lines, ...current } = versions.inputs;
-        if (!/^\d+$/.test(line) || (line !== major && !Object.hasOwn(lines, line)))
-            throw new Error(`Unsupported Node version: ${line}`);
-        const source = line === major ? root : join(root, `v${line}`);
-        versions.inputs = line === major ? current : lines[line];
-        cpSync(source, dist, {
-            recursive: true,
-            filter: (path) => !/^v\d+$/.test(relative(source, path)),
-        });
+        if (line !== major ||
+            pkg.name !== name ||
+            !pkg.version.startsWith(`${major}.`))
+            throw new Error(`Unsupported Node version: ${line}. Install @hostlib/node@${line}`);
+        cpSync(root, dist, { recursive: true });
     }
     json(join(dist, 'versions.json'), versions);
     json(join(dir, 'package.json'), {
@@ -121,7 +128,7 @@ const readConfig = () => {
                 args.push('--experimental');
         }
         else if ((key === 'version' && Number.isSafeInteger(value)) ||
-            (['profile', 'date', 'out'].includes(key) &&
+            (['profile', 'date', 'out', 'config', 'env'].includes(key) &&
                 typeof value === 'string' &&
                 value.length)) {
             args.push(`--${key}=${value}`);
@@ -144,6 +151,8 @@ export const generate = async (check, args, worker) => {
             version: { type: 'string' },
             profile: { type: 'string' },
             date: { type: 'string' },
+            config: { type: 'string' },
+            env: { type: 'string' },
             flag: { type: 'string', multiple: true },
             experimental: { type: 'boolean' },
         },
@@ -152,7 +161,7 @@ export const generate = async (check, args, worker) => {
         ? ['version']
         : host === 'web'
             ? ['profile']
-            : ['date', 'flag', 'experimental'];
+            : ['date', 'flag', 'experimental', 'config', 'env'];
     for (const key of Object.keys(values))
         if (key !== 'out' && !allowed.includes(key))
             throw new Error(`Unexpected option --${key}`);
@@ -181,13 +190,26 @@ export const generate = async (check, args, worker) => {
     using temp = mkdtempDisposableSync(join(parent, '.hostlib-'));
     const dir = join(temp.path, 'next');
     if (host === 'workerd') {
+        if (values.experimental &&
+            (values.env !== undefined || values.config !== undefined))
+            throw new Error('Experimental profiles cannot use a deployment configuration');
+        const config = values.experimental ||
+            (values.date !== undefined &&
+                values.config === undefined &&
+                values.env === undefined)
+            ? undefined
+            : deployment(values.config, values.env);
         const date = values.date ??
+            config?.date ??
             JSON.parse(readFileSync(new URL('./versions.json', import.meta.url), 'utf8'))['@hostlib/workerd'].inputs.compatibilityDate;
         if (values.experimental && values.date !== undefined)
             throw new Error('Choose --date or --experimental');
         await worker([
             ...(values.experimental ? ['--experimental'] : ['--date', date]),
-            ...(values.flag ?? []).flatMap((flag) => ['--flag', flag]),
+            ...(values.flag ?? config?.flags ?? []).flatMap((flag) => [
+                '--flag',
+                flag,
+            ]),
             '--out',
             dir,
         ]);

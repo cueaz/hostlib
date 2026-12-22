@@ -1,0 +1,140 @@
+/**
+ * @license
+ * Copyright 2026-present cueaz
+ * SPDX-License-Identifier: MIT
+ */
+
+import { execFileSync } from 'node:child_process';
+import { readFileSync, writeFileSync } from 'node:fs';
+
+export const read = (path: string) => JSON.parse(readFileSync(path, 'utf8'));
+export const write = (path: string, data: unknown) =>
+  writeFileSync(path, `${JSON.stringify(data, null, 2)}\n`);
+export const nodeVersions = 'packages/node/versions.json';
+const catalog = 'pnpm-workspace.yaml';
+const stable = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
+export const compare = (a: string, b: string) => {
+  if (!stable.test(a) || !stable.test(b))
+    throw new Error('Expected stable versions');
+  const [x = 0, y = 0, z = 0] = a.split('.').map(Number),
+    [i = 0, j = 0, k = 0] = b.split('.').map(Number);
+  return x - i || y - j || z - k;
+};
+type Metadata = {
+  versions: Record<string, { deprecated?: string }>;
+  time: Record<string, string>;
+  'dist-tags': { latest: string };
+};
+export const candidates = (data: Metadata, now = Date.now()) => {
+  const latest = data['dist-tags'].latest;
+  if (!stable.test(latest) || !data.versions[latest])
+    throw new Error('Invalid latest version');
+  return Object.keys(data.versions)
+    .filter(
+      (v) =>
+        stable.test(v) &&
+        compare(v, latest) <= 0 &&
+        !data.versions[v]?.deprecated &&
+        Date.parse(data.time[v] ?? '') <= now - 48 * 3600_000,
+    )
+    .sort((a, b) => compare(b, a));
+};
+const releases = async (name: string) => {
+  const res = await fetch(
+    `https://registry.npmjs.org/${name.replace('/', '%2F')}`,
+    { signal: AbortSignal.timeout(60000) },
+  );
+  if (!res.ok) throw new Error(`${name} registry error ${res.status}`);
+  const versions = candidates((await res.json()) as Metadata);
+  if (!versions.length) throw new Error(`No eligible release: ${name}`);
+  return versions;
+};
+export const paired = (runtime: string[], types: string[]) => {
+  const index = new Map(
+    [...types].reverse().map((v) => [v.slice(v.indexOf('.')), v]),
+  );
+  for (const version of runtime) {
+    const declarations = index.get(version.slice(version.indexOf('.')));
+    if (declarations)
+      return { workerd: version, '@cloudflare/workers-types': declarations };
+  }
+  throw new Error('No matching workerd and workers-types release');
+};
+
+export const update = async (host: string, lookup = releases) => {
+  const original = readFileSync(catalog, 'utf8');
+  const content = original.split('\n');
+  const row = (key: string) => {
+    const index = content.findIndex((line) =>
+      line.startsWith(`  ${key.includes('@') ? `'${key}'` : key}: `),
+    );
+    if (index < 0) throw new Error(`Unknown catalog entry: ${key}`);
+    return index;
+  };
+  const pin = (name: string, value: string) => {
+    const index = row(name),
+      line = content[index]!;
+    const before = line.slice(line.indexOf(': ') + 2);
+    const old = before.split('@').at(-1)!;
+    if (compare(value, old) <= 0) return;
+    content[index] = line.slice(0, -old.length) + value;
+  };
+  if (host === 'web') {
+    const generator = '@typescript/dom-lib-generator';
+    const revision = execFileSync(
+      'git',
+      [
+        'ls-remote',
+        'https://github.com/microsoft/TypeScript-DOM-lib-generator.git',
+        'refs/heads/main',
+      ],
+      { encoding: 'utf8' },
+    ).split(/\s/)[0]!;
+    if (!/^[a-f0-9]{40}$/.test(revision))
+      throw new Error('Missing generator commit');
+    const index = row(generator);
+    content[index] = content[index]!.replace(/[a-f0-9]{40}$/, revision);
+    for (const name of Object.keys(
+      read('tools/dom/package.json').devDependencies,
+    )) {
+      if (name === generator) continue;
+      pin(name, (await lookup(name))[0]!);
+    }
+  } else if (host === 'workerd') {
+    const values = paired(
+      await lookup('workerd'),
+      await lookup('@cloudflare/workers-types'),
+    );
+    for (const [name, version] of Object.entries(values)) pin(name, version);
+  } else if (host === 'node') {
+    const versions = await lookup('@types/node');
+    const primary = read('packages/node/package.json');
+    const major = Number(primary.version.split('.')[0]);
+    const older = read(nodeVersions);
+    for (const line of Object.keys(older)) {
+      const latest = versions.find((v) => v.startsWith(`${line}.`));
+      if (latest) pin(`node${line}`, latest);
+    }
+    const next = Number(versions[0]!.split('.')[0]);
+    if (next > major) {
+      const previous = content[row('@types/node')]!.split(': ')[1]!;
+      older[major] = primary.version;
+      write(nodeVersions, older);
+      const pkg = read('package.json');
+      pkg.devDependencies[`node${major}`] = 'catalog:';
+      write('package.json', pkg);
+      content.splice(
+        row('@types/node'),
+        0,
+        `  node${major}: npm:@types/node@${previous}`,
+      );
+      primary.version = `${next}.0.0`;
+      write('packages/node/package.json', primary);
+    }
+    pin('@types/node', versions[0]!);
+  } else throw new Error(`Invalid upstream ${host}`);
+  const updated = content.join('\n');
+  if (updated === original) return false;
+  writeFileSync(catalog, updated);
+  return true;
+};

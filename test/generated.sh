@@ -16,7 +16,8 @@ for host in web node workerd; do
   mkdir -p "packages/$host/dist"
   echo baseline > "packages/$host/dist/index"
 done
-mkdir -p apps/cli/dist
+mkdir -p apps/cli/dist packages/node/lines
+echo baseline >packages/node/lines/index
 echo baseline > apps/cli/dist/index
 git add packages apps
 git commit -qm initial
