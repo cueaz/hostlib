@@ -20,6 +20,8 @@ import { analyze } from '../tools/generator/graph.ts';
 import { projectNode } from '../tools/generator/node.ts';
 import { options, validate } from '../tools/generator/program.ts';
 
+import { projectWeb } from '../tools/generator/web.ts';
+
 const fixture = (files: Record<string, string>, ambient = true) => {
   using dir = mkdtempDisposableSync(join(tmpdir(), 'hostlib-test-'));
   const inputs = Object.entries(files).map(([path, text]) => {
@@ -133,12 +135,49 @@ describe('validated emission', () => {
     using api = new API();
     const entries = projectNode(api);
     const fs = entries.find((entry) => entry.path === 'node/fs/promises')!;
-    fs.text = fs.text.replace('Promise<Buffer>', 'Promise<Uint8Array>');
+    fs.text = fs.text.replace(
+      'Promise<Buffer<ArrayBuffer>>',
+      'Promise<Uint8Array>',
+    );
     await expect(emit(api, entries, ['node'], dir.path)).rejects.toThrow(
       /Declaration drift in node\/fs\/promises#readFile/,
     );
     expect(readdirSync(dir.path)).toEqual([]);
   });
+  it('rejects primitive changes even when every dependency is unchanged', async () => {
+    using dir = mkdtempDisposableSync(join(tmpdir(), 'hostlib-primitive-'));
+    using api = new API();
+    const entries = projectNode(api);
+    const fs = entries.find((entry) => entry.path === 'node/fs/promises')!;
+    fs.text = fs.text.replace('Promise<string>', 'Promise<number>');
+    await expect(emit(api, entries, ['node'], dir.path)).rejects.toThrow(
+      'Source declaration changed in node/fs/promises',
+    );
+  });
+
+  it('checks the generated global contract outside the original source range', async () => {
+    using dir = mkdtempDisposableSync(join(tmpdir(), 'hostlib-facade-'));
+    using api = new API();
+    const page = projectWeb(api, 'window');
+    const worker = projectWeb(api, 'worker');
+    const original = page.text;
+    for (const changed of ['readonly URL: number;', 'URL: typeof URL;']) {
+      page.text = original.replace('readonly URL: typeof URL;', changed);
+      await expect(
+        emit(api, [page, worker], ['web'], dir.path),
+      ).rejects.toThrow('Global contract drift in web/window#URL');
+    }
+    for (const injection of [
+      'declare global { var hostlibLeak: number; }',
+      'export as namespace HostlibLeak;',
+    ]) {
+      page.text = `${original}\n${injection}`;
+      await expect(
+        emit(api, [page, worker], ['web'], dir.path),
+      ).rejects.toThrow('Unexpected ambient exposure in web/window');
+    }
+  }, 30000);
+
   it('restores replaced packages if a later move fails', async () => {
     using dir = mkdtempDisposableSync(join(tmpdir(), 'hostlib-rollback-'));
     using api = new API();

@@ -44,9 +44,10 @@ export type Surface = {
 export type Entry = {
   path: string;
   surface: Surface;
+  readonly original: string;
   text: string;
   native?: string;
-  projection?: { statements: number; headerLines: number };
+  projection?: { statements: number; headerLines: number; scope: string };
 };
 
 export type Input = {

@@ -26,6 +26,12 @@ describe('runtime contracts', () => {
       code: 'ENOTDIR',
     });
   });
+  it('recognizes buffers backed by shared memory', () => {
+    const backing = new SharedArrayBuffer(16);
+    const value: unknown = NativeBuffer.from(backing);
+    expect(Buffer.isBuffer(value)).toBe(true);
+    if (Buffer.isBuffer(value)) expect(value.buffer).toBe(backing);
+  });
   it('exposes only the current realm through each web entry', () => {
     for (const profile of [windowProfile, workerProfile]) {
       expect(Object.keys(profile)).toEqual(['globals']);

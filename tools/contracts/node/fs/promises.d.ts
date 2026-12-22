@@ -5,7 +5,7 @@
  */
 
 import type { Buffer } from '../buffer.js';
-export declare function readFile(path: string): Promise<Buffer>;
+export declare function readFile(path: string): Promise<Buffer<ArrayBuffer>>;
 export declare function readFile(
   path: string,
   encoding: 'utf8',

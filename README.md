@@ -113,8 +113,14 @@ or prove that the referenced host feature is supported.
 4. [Rebuild the graph](tools/generator/verify.ts) in the combined program
    and compare declaration identities, source lines, aliases and edges against
    the inputs. This detects changed bindings, including changes that still
-   type-check. It does not prove equivalence of every call signature.
-5. Replace the requested output directories only after validation. If a later
+   type-check. Check the preserved source text separately so changes to
+   primitive types and literal unions also fail.
+5. Within the combined program, check the type and writability of each Web
+   global against its scope member or original binding. Reject ambient
+   augmentations in generated code. The [Node fixture](test/native.ts)
+   checks that installed Node declarations satisfy the published subset.
+   These checks cannot prove runtime availability or behavioral equivalence.
+6. Replace the requested output directories only after validation. If a later
    rename fails, restore previously replaced directories.
 
 ## Development

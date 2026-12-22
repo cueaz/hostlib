@@ -56,8 +56,9 @@ export type { Globals, ${surface.types.join(', ')} };
   surface.exports.push('globals');
   return {
     path,
+    original: file.text,
     text,
     surface,
-    projection: { statements: file.statements.length, headerLines: 1 },
+    projection: { statements: file.statements.length, headerLines: 1, scope },
   };
 };

@@ -46,3 +46,12 @@ page.name = 'editor';
 worker.onmessage = (event) => worker.postMessage(event.data);
 // @ts-expect-error A readonly host property stays readonly.
 page.document = new page.Document();
+
+declare const candidate: unknown;
+if (Buffer.isBuffer(candidate)) {
+  candidate.buffer satisfies ArrayBufferLike;
+  // @ts-expect-error A successful guard still permits shared backing storage.
+  candidate.buffer satisfies ArrayBuffer;
+}
+Buffer.from('text').buffer satisfies ArrayBuffer;
+(await readFile('hello.txt')).buffer satisfies ArrayBuffer;

@@ -36,6 +36,7 @@ export const projectNode = (api: API): Entry[] => {
     return {
       path,
       surface,
+      original: file.text,
       text: file.text,
       ...(surface.globals ? {} : { native: path.replace('node/', 'node:') }),
     };
