@@ -1,0 +1,4 @@
+* text=auto eol=lf
+packages/*/dist/** linguist-generated=true -text
+# Preserve the verbatim upstream license, including its original spacing.
+packages/web/dist/dom-LICENSE.txt whitespace=-blank-at-eol

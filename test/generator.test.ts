@@ -135,10 +135,7 @@ describe('validated emission', () => {
     using api = new API();
     const entries = projectNode(api);
     const fs = entries.find((entry) => entry.path === 'node/fs/promises')!;
-    fs.text = fs.text.replace(
-      'Promise<Buffer<ArrayBuffer>>',
-      'Promise<Uint8Array>',
-    );
+    fs.text = fs.text.replaceAll('NonSharedBuffer>', 'Uint8Array>');
     await expect(emit(api, entries, ['node'], dir.path)).rejects.toThrow(
       /Declaration drift in node\/fs\/promises#readFile/,
     );
@@ -158,25 +155,25 @@ describe('validated emission', () => {
   it('checks the generated global contract outside the original source range', async () => {
     using dir = mkdtempDisposableSync(join(tmpdir(), 'hostlib-facade-'));
     using api = new API();
-    const page = projectWeb(api, 'window');
-    const worker = projectWeb(api, 'worker');
+    const entries = projectWeb(api);
+    const page = entries.find((e) => e.path === 'web/window')!;
     const original = page.text;
     for (const changed of ['readonly URL: number;', 'URL: typeof URL;']) {
       page.text = original.replace('readonly URL: typeof URL;', changed);
-      await expect(
-        emit(api, [page, worker], ['web'], dir.path),
-      ).rejects.toThrow('Global contract drift in web/window#URL');
+      await expect(emit(api, entries, ['web'], dir.path)).rejects.toThrow(
+        'Global contract drift in web/window#URL',
+      );
     }
     for (const injection of [
       'declare global { var hostlibLeak: number; }',
       'export as namespace HostlibLeak;',
     ]) {
       page.text = `${original}\n${injection}`;
-      await expect(
-        emit(api, [page, worker], ['web'], dir.path),
-      ).rejects.toThrow('Unexpected ambient exposure in web/window');
+      await expect(emit(api, entries, ['web'], dir.path)).rejects.toThrow(
+        'Unexpected ambient exposure in web/window',
+      );
     }
-  }, 30000);
+  }, 60000);
 
   it('restores replaced packages if a later move fails', async () => {
     using dir = mkdtempDisposableSync(join(tmpdir(), 'hostlib-rollback-'));

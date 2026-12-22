@@ -1,139 +1,99 @@
 # hostlib
 
-Use Window, Worker and Node APIs in one TypeScript program. Each host has
-its own module scope. Importing a profile adds no ambient host declarations.
+Import the platform APIs your TypeScript file uses. A browser page, a worker,
+and a Node.js script can share one TypeScript project without making
+`document`, `process`, or `Buffer` available in every file.
 
 ```ts
 import { globals as page } from '@hostlib/web/window';
-import type { Globals as WorkerGlobals } from '@hostlib/web/worker';
 
-export const connect = (port: Pick<WorkerGlobals, 'postMessage'>) => {
-  page.document.querySelector('button')?.addEventListener('click', () => {
-    port.postMessage(page.location.href);
-  });
+export const showStatus = (message: string) => {
+  const status = page.document.querySelector('[role="status"]');
+  if (status) status.textContent = message;
 };
 ```
 
-Each `globals` value is the **current realm's globalThis**. A profile describes
-a host. It cannot create that host, polyfill missing functionality or enforce
-a sandbox. Use type-only imports when describing a different realm.
+## Choose a package
 
-## Packages
+| Where the file runs | Import from |
+| --- | --- |
+| Browser page | `@hostlib/web/window` |
+| Dedicated worker | `@hostlib/web/dedicated-worker` |
+| Shared worker | `@hostlib/web/shared-worker` |
+| Service worker | `@hostlib/web/service-worker` |
+| Audio worklet | `@hostlib/web/audio-worklet` |
+| Node.js | `@hostlib/node/buffer`, `@hostlib/node/fs/promises`, `@hostlib/node/globals` |
+| Cloudflare Workers | `@hostlib/workerd/globals`, `@hostlib/workerd/cloudflare/workers` |
 
-| Package | Entry points | Scope |
-| --- | --- | --- |
-| [@hostlib/web](packages/web) | `/window`, `/worker` | Generated from TypeScript 7.1.2 |
-| [@hostlib/node](packages/node) | `/globals`, `/buffer`, `/fs/promises` | Generated from curated declarations |
-| [@hostlib/cli](packages/cli) | `hostlib` | Offline index of the profiles in this build |
-
-Each package ships independently with zero runtime dependencies. The
-workspace root and [generator](tools/generator) are private. This prototype
-has not been published.
-
-```ts
-import { Buffer } from '@hostlib/node/buffer';
-import { globals as node } from '@hostlib/node/globals';
-import { readFile } from '@hostlib/node/fs/promises';
-
-const bytes: Buffer = await readFile('package.json');
-node.Buffer === Buffer; // true in an unmodified Node realm
-bytes.toString('utf8');
-```
-
-For an [ES-only consumer](test/isolated/consumer.ts), set `lib` to
-`["ES2024"]`, `types` to `[]` and `skipLibCheck` to `false`. Existing
-[DOM projects](test/dom/consumer.ts) can keep their global types.
-Other dependencies can still introduce ambient declarations.
-
-## Reproduce the comparison
-
-Use Node 24.19.0 and pnpm 12.30.1 from the workspace root.
+Each package ships separately as ESM with its own declarations. To use the
+unpublished packages from this checkout, run the following in the repository
+with Node.js 24.19 and pnpm 12.30.1. Replace `web` with the package you need.
 
 ```sh
-pnpm install --frozen-lockfile
-pnpm test
-pnpm hostlib list
-pnpm hostlib find Buffer
-pnpm hostlib explain node/fs/promises readFile
-pnpm hostlib explain web/window fetch
-pnpm hostlib diff web/window web/worker
+pnpm install --frozen-lockfile --ignore-scripts
+pnpm --filter @hostlib/web pack --pack-destination /tmp
 ```
 
-The two Web inputs share 270 top-level value names. Another 670 occur only
-in Window and 25 only in Worker. The comparison excludes the synthetic
-globalThis link. Matching names alone cannot establish signature compatibility,
-permissions or actual runtime support.
+In your application, run `npm install /tmp/hostlib-web-0.0.0.tgz`.
 
-The generator reads the compiler's bundled libraries with `typescript/sync`.
-It preserves merged declarations and overloads in a private module scope.
-A local globalThis binding keeps recursive references in self and defaultView
-inside the profile. Instance members supply setters and event overloads.
-Remaining bindings are read-only views.
+## Keep host APIs explicit
 
-The Worker input mixes worker kinds and uses DedicatedWorkerGlobalScope for
-its top-level events. It cannot establish exact exposure in each worker kind.
-The Node package covers selected Buffer operations, process members and
-readFile overloads. The CLI derives its Node index from those declarations.
+For a project that should see only ECMAScript by default, use these compiler
+options. Existing projects can keep their DOM or Node types during migration.
+Any ambient types you keep will still be visible across the project.
 
-## Trace a declaration
-
-`hostlib explain node/fs/promises readFile` reports both overloads and
-the symbol they reference.
-
-```text
-node/fs/promises#readFile
-contracts/node/fs/promises.d.ts (lines 8, 9)
-Direct dependencies (1)
-  node/buffer#Buffer
-Reachable declarations excluding root (1)
+```json
+{
+  "compilerOptions": {
+    "target": "ES2024",
+    "module": "NodeNext",
+    "strict": true,
+    "lib": ["ES2024"],
+    "types": []
+  }
+}
 ```
 
-Node source paths are relative to [tools](tools). Web locations refer to
-the named compiler library. A declaration ID combines an entry point and a
-local name. Both `node/globals Buffer` and `node/buffer Buffer` resolve to
-`node/buffer#Buffer`. The two Web profiles have distinct Request symbols.
+Use a type-only import to describe an object without loading a runtime module.
+For example, this function can render into a page supplied by its caller.
 
-The [graph](tools/generator/graph.ts) records references between indexed host
-declarations. Type and value declarations of a merged symbol share a node.
-Overloads contribute all their source lines and the union of their edges.
-Recursive references can include the declaration itself. The reachable count
-visits each symbol once and excludes the starting symbol. ECMAScript types,
-local type parameters and generated helper declarations are outside this graph.
-An edge describes a source reference. It cannot establish runtime reachability
-or prove that the referenced host feature is supported.
+```ts
+import type { Document } from '@hostlib/web/window';
 
-## Compiler checks
+export const setTitle = (page: Document, title: string) => {
+  page.title = title;
+};
+```
 
-1. Bind each ambient Web input in a separate program. Bind the curated Node
-   modules together so imports and re-exports resolve to the original symbols.
-2. Generate declarations and JavaScript in a staging directory. Validate
-   every runtime export against the native binding or current realm.
-3. Compile a fresh ES-only consumer of the staged modules. Check exact global
-   keys, value exports and public names. Reject unexpected declaration files.
-4. [Rebuild the graph](tools/generator/verify.ts) in the combined program
-   and compare declaration identities, source lines, aliases and edges against
-   the inputs. This detects changed bindings, including changes that still
-   type-check. Check the preserved source text separately so changes to
-   primitive types and literal unions also fail.
-5. Within the combined program, check the type and writability of each Web
-   global against its scope member or original binding. Reject ambient
-   augmentations in generated code. The [Node fixture](test/native.ts)
-   checks that installed Node declarations satisfy the published subset.
-   These checks cannot prove runtime availability or behavioral equivalence.
-6. Replace the requested output directories only after validation. If a later
-   rename fails, restore previously replaced directories.
+At runtime, `globals` is the current realm's `globalThis`. Importing the window
+profile inside a worker cannot create a document. Choose the profile that
+matches where the code will run and check optional APIs before using them.
 
-## Development
+## Read a file in Node.js
 
-`pnpm test` regenerates the profiles, checks both consumers with full
-declaration checking, runs Biome and runs Vitest. Negative type fixtures
-fail if a forbidden access starts compiling. Runtime tests run on Node.
+```ts
+import { readFile } from '@hostlib/node/fs/promises';
 
-`pnpm test:pack` compares consecutive builds byte for byte, packs each
-workspace independently, and installs the tarballs offline in a temporary
-consumer using npm. It checks package contents, CLI lookup, runtime identity
-and both fixtures with NodeNext and bundler resolution.
+export const readText = (path: string) => readFile(path, 'utf8');
+export const readBytes = (path: string) => readFile(path);
+```
 
-To inspect a package, run `pnpm --filter @hostlib/web pack` from the root.
-The packing hook removes scripts and development dependencies. The Web
-tarball retains TypeScript's license and notices.
+The encoding selects a string or a Buffer. The [Node package](packages/node/README.md)
+lists the supported APIs and input restrictions.
+
+## Serve a Cloudflare Worker
+
+```ts
+import { globals, type ExportedHandler } from '@hostlib/workerd/globals';
+
+export default {
+  async fetch(_request, env) {
+    return new globals.Response(env.GREETING);
+  },
+} satisfies ExportedHandler<{ GREETING: string }>;
+```
+
+Configure the `GREETING` binding in your Worker deployment. See the
+[Workers package](packages/workerd/README.md) for class-based handlers,
+[web profiles](packages/web/README.md) for worker selection, and the
+[CLI](packages/cli/README.md) to find which profiles expose an API.

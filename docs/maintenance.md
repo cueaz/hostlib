@@ -1,0 +1,97 @@
+# Maintaining hostlib
+
+## Reproduce a release candidate
+
+Use the Node version in `.node-version` and pnpm pinned in `package.json`.
+Run from the repository root in a clean checkout on a host supported by workerd.
+
+```sh
+pnpm install --ignore-scripts --frozen-lockfile
+pnpm test
+pnpm check:generated
+pnpm test:pack
+```
+
+Builds replace the tracked `packages/*/dist` directories. Make edits in
+`tools/generator`, package export maps or the input catalog. Run one build
+at a time per checkout. The staging directory protects against ordinary
+validation and rename failures. A process kill during the final renames
+can leave backups under `packages/.stage-*`.
+
+`check:generated` regenerates the packages in place. It fails for modified,
+deleted or untracked outputs relative to the Git checkout. It establishes
+reproducibility for the current inputs, not authorship of an earlier commit.
+Require the GitHub `verify` check on the protected branch to enforce it.
+
+`test:pack` compares two builds and the files installed from each tarball,
+checks the package contents, compiles README examples and fixtures in four
+compiler configurations, and executes the CLI and native entry points.
+The browser tests check the ESM binding against the current realm. They do
+not establish browser support across engines or versions.
+
+## Source boundaries
+
+The registry in `tools/generator/hosts.ts` ties each package to its adapter
+and license. Each adapter returns one entry per public subpath. The emitter
+matches these against package exports, validates references and type checks
+the staged consumer before replacing outputs.
+
+- **Web** runs the pinned TypeScript DOM lib generator from a temporary copy.
+  The upstream combined worker flavor remains available. A guarded insertion
+  adds a dedicated worker flavor with the Worker and DedicatedWorker exposure
+  sets. Review the insertion when the upstream build changes. Check WebRef,
+  MDN and other generator inputs together with the pinned revision.
+- **Node** selects public roots in `node-source.ts`. The TypeScript checker
+  resolves aliases, merged declarations, overloads and referenced helpers
+  from the installed `@types/node`. The globals profile points to the same
+  Buffer exported by the native module. The profile narrows the two known
+  input unions for open handles and cancellation. Review new roots for
+  ambient dependencies and name collisions. The buffer types require
+  TypeScript's ESNext Float16 declarations even under ES2024.
+- **Cloudflare** pairs workers-types and workerd by release suffix. The
+  adapter strips ambient module blocks, probes actual global and native
+  export names under the release compatibility date, and runs the emitted
+  modules inside workerd. Keep the two versions together. Check the bundled
+  upstream notice against the matching workerd release when upgrading.
+- **CLI** indexes all profiles. Use `pnpm hostlib explain node/fs/promises readFile`
+  to inspect declaration origins and reachable dependencies. Graph integrity
+  checks detect broken references. Review signature changes in the generated
+  files even when the set of reachable names stays the same.
+
+A global access path and a native export can point to the same declaration.
+Preserve both public access paths when the runtime provides them. Test
+identity and type resolution separately. Never infer runtime availability
+from the presence of a type name alone.
+
+## Dependency automation
+
+On GitHub, `.github/workflows/refresh.yaml` handles pushes by
+`renovate[bot]` to `renovate/**`. It regenerates and tests the packages,
+then commits only generated paths and pushes without force. A concurrent
+branch update can reject the push. Rebuild against the new head in that case.
+A failing generation leaves the dependency update for manual review.
+The ordinary pull request workflow has read-only permissions.
+
+Enable Actions and allow the bot to write to its update branches. For
+unattended follow-up checks, configure `HOSTLIB_RENOVATE_TOKEN` with
+repository contents write access. The fallback GitHub token can suppress
+follow-up workflow runs. See [GitHub's triggering rules](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/trigger-a-workflow).
+Do not give untrusted pull requests access to write credentials.
+
+On a self-hosted forge, configure the Renovate operator to run the following
+branch task in an isolated trusted runner with Node and pnpm. Restrict the
+global command allowlist to this exact command and this repository. This
+keeps regenerated files in Renovate's own commit. Use one writer per branch.
+
+```json
+{
+  "postUpgradeTasks": {
+    "executionMode": "branch",
+    "commands": ["pnpm install --ignore-scripts --frozen-lockfile && pnpm test && pnpm test:pack"],
+    "fileFilters": ["packages/*/dist/**"]
+  }
+}
+```
+
+Run the same drift check on every proposed merge on that forge. GitHub
+Actions configuration alone does not enable CI on a separate Git server.

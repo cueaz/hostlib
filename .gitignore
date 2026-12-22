@@ -1,5 +1,7 @@
 node_modules
-dist
+/dist
+/packages/.stage-*
+/tools/dom/.build-*
 *.tsbuildinfo
 .DS_Store
 .pnpm-store

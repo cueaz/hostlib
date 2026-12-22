@@ -65,13 +65,13 @@ describe('hostlib explain', () => {
       cli('explain', 'node/buffer', 'Buffer'),
     );
     const readFile = cli('explain', 'node/fs/promises', 'readFile');
-    expect(readFile).toContain('node/buffer#Buffer');
-    expect(readFile).toContain('Reachable declarations excluding root (1)');
+    expect(readFile).toContain('node/buffer#NonSharedBuffer');
+    expect(readFile).toContain('fs/promises.d.ts:');
   });
   it('keeps dependencies in the selected web profile', () => {
     for (const path of ['web/window', 'web/worker']) {
       const text = cli('explain', path, 'fetch');
-      expect(text).toContain('typescript@7.1.2/');
+      expect(text).toContain('TypeScript-DOM-lib-generator@');
       expect(text.match(/^ {2}.+$/gm)).toEqual(
         ['RequestInfo', 'RequestInit', 'Response', 'URL'].map(
           (name) => `  ${path}#${name}`,
@@ -81,4 +81,22 @@ describe('hostlib explain', () => {
     expect(() => cli('explain', 'web/worker', 'document')).toThrow();
     expect(() => cli('explain', 'web/window', '__proto__')).toThrow();
   });
+});
+
+it('retains Node buffer overloads and native encoded reads', async () => {
+  const bytes = Buffer.alloc(4);
+  bytes.writeUInt32BE(42);
+  expect(bytes.readUInt32BE()).toBe(42);
+  expect(
+    await readFile(Buffer.from('package.json'), { encoding: 'latin1' }),
+  ).toBe(await nativeReadFile('package.json', 'latin1'));
+});
+
+it('distinguishes Worker scopes in the generated index', () => {
+  const result = cli('find', 'clients');
+  expect(result).toContain('@hostlib/web/service-worker  globals.clients');
+  expect(result).not.toContain('@hostlib/web/dedicated-worker');
+  expect(cli('find', 'WorkerEntrypoint')).toContain(
+    '@hostlib/workerd/cloudflare/workers  export WorkerEntrypoint',
+  );
 });

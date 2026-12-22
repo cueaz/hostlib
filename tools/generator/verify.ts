@@ -8,6 +8,7 @@ import { deepStrictEqual } from 'node:assert';
 import { basename } from 'node:path';
 import type { Identifier, SourceFile } from 'typescript/ast';
 import {
+  isClassDeclaration,
   isFunctionDeclaration,
   isIdentifier,
   isInterfaceDeclaration,
@@ -37,7 +38,8 @@ const verifyFacade = (checker: Checker, file: SourceFile, entry: Entry) => {
       for (const d of s.declarationList.declarations)
         if (isIdentifier(d.name)) ids.push(d.name);
     } else if (
-      (isFunctionDeclaration(s) ||
+      (isClassDeclaration(s) ||
+        isFunctionDeclaration(s) ||
         isInterfaceDeclaration(s) ||
         isTypeAliasDeclaration(s) ||
         isModuleDeclaration(s)) &&
@@ -97,7 +99,7 @@ export const verify = (
     if (allowed.has(filename)) continue;
     if (
       !program.isSourceFileDefaultLibrary(program.getSourceFile(filename)!) ||
-      !/^lib\.(es\d+|decorators)[.]/.test(basename(filename))
+      !/^lib\.(es\d+|esnext\.float16|decorators)[.]/.test(basename(filename))
     )
       throw new Error(`Unexpected declaration dependency: ${filename}`);
   }

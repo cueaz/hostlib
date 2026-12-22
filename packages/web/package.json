@@ -1,7 +1,7 @@
 {
   "name": "@hostlib/web",
   "version": "0.0.0",
-  "description": "Module-scoped Window and Worker APIs",
+  "description": "Module-scoped Window, Worker and AudioWorklet APIs",
   "license": "MIT",
   "author": "cueaz",
   "repository": {
@@ -20,6 +20,22 @@
     },
     "./worker": {
       "types": "./dist/worker.d.ts",
+      "default": "./dist/globals.js"
+    },
+    "./dedicated-worker": {
+      "types": "./dist/dedicated-worker.d.ts",
+      "default": "./dist/globals.js"
+    },
+    "./shared-worker": {
+      "types": "./dist/shared-worker.d.ts",
+      "default": "./dist/globals.js"
+    },
+    "./service-worker": {
+      "types": "./dist/service-worker.d.ts",
+      "default": "./dist/globals.js"
+    },
+    "./audio-worklet": {
+      "types": "./dist/audio-worklet.d.ts",
       "default": "./dist/globals.js"
     }
   },

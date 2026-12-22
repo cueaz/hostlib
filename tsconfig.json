@@ -9,6 +9,8 @@
   "include": [
     "packages/node/package.json",
     "packages/web/package.json",
+    "packages/workerd/package.json",
+    "tools/dom/*.ts",
     "tools/generator/**/*.ts",
     "test/*.ts"
   ],

@@ -6,6 +6,7 @@
 
 import type { Identifier, Node, SourceFile } from 'typescript/ast';
 import {
+  isClassDeclaration,
   isExportDeclaration,
   isFunctionDeclaration,
   isIdentifier,
@@ -39,6 +40,7 @@ export type Surface = {
   aliases: Record<string, string>;
   globalTargets: Record<string, string>;
   declarations: Record<string, Declaration>;
+  origins?: Record<string, string[]>;
 };
 
 export type Entry = {
@@ -126,6 +128,10 @@ const collect = (input: Input, surface: Surface, roots: Root[]) => {
           surface.globalTargets[member.name.text] = `${path}#${key}`;
         }
       }
+    } else if (isClassDeclaration(node) && node.name) {
+      types.add(node.name.text);
+      values.add(node.name.text);
+      add(node, node.name);
     } else if (isFunctionDeclaration(node) && node.name) {
       values.add(node.name.text);
       add(node, node.name);

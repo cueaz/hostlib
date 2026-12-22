@@ -17,14 +17,14 @@ import {
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import type { API } from 'typescript/sync';
-import node from '../../packages/node/package.json' with { type: 'json' };
-import web from '../../packages/web/package.json' with { type: 'json' };
 import type { Entry } from './graph.ts';
+import { type Host, hosts } from './hosts.ts';
 import { verify } from './verify.ts';
+import { verifyWorker } from './workerd.ts';
 
 const packages = fileURLToPath(new URL('../../packages/', import.meta.url));
-const hosts = [web, node];
-type PackageName = 'web' | 'node' | 'cli';
+
+type PackageName = Host | 'cli';
 
 const write = (path: string, text: string) => {
   mkdirSync(dirname(path), { recursive: true });
@@ -66,11 +66,6 @@ const emitRuntime = async (
   { native, path, surface }: Entry,
   js: string,
 ) => {
-  const original = native ? await import(native) : { globals: globalThis };
-  for (const name of surface.exports) {
-    if (!Object.hasOwn(original, name))
-      throw new Error(`Missing runtime export ${path}#${name}`);
-  }
   const code = native
     ? `export { ${surface.exports.join(', ')} } from '${native}';\n`
     : 'export const globals = globalThis;\n';
@@ -81,6 +76,12 @@ const emitRuntime = async (
     write(js, code);
   }
 
+  if (native === 'cloudflare:workers') return;
+  const original = native ? await import(native) : { globals: globalThis };
+  for (const name of surface.exports) {
+    if (!Object.hasOwn(original, name))
+      throw new Error(`Missing runtime export ${path}#${name}`);
+  }
   const module = await import(pathToFileURL(js).href);
   deepStrictEqual(
     Object.keys(module).sort(),
@@ -101,9 +102,11 @@ const stage = async (api: API, dir: string, entries: Entry[]) => {
   const manifest = createManifest(entries);
   write(join(dir, 'package.json'), '{"type":"module"}');
   const published = new Map<string, string>();
-  for (const pkg of hosts) {
-    const host = pkg.name.slice('@hostlib/'.length);
+  for (const [host, { pkg, license, notice }] of Object.entries(hosts)) {
+    strictEqual(pkg.name, `@hostlib/${host}`);
     if (!entries.some((e) => e.path.startsWith(`${host}/`))) continue;
+    mkdirSync(join(dir, host, 'dist'), { recursive: true });
+    copyFileSync(license, join(dir, host, 'dist', notice));
     for (const [key, output] of Object.entries(pkg.exports)) {
       const path = host + key.slice(1);
       const entry = entries.find((e) => e.path === path);
@@ -136,14 +139,8 @@ const stage = async (api: API, dir: string, entries: Entry[]) => {
   const probe = join(dir, 'consumer.mts');
   write(probe, checks.join('\n'));
   verify(api, probe, published, entries);
-  if (manifest['web/window']) {
-    const pkg = import.meta.resolve('typescript/package.json');
-    for (const file of ['LICENSE', 'NOTICE.txt'])
-      copyFileSync(
-        new URL(file, pkg),
-        join(dir, 'web/dist', `typescript-${file}`),
-      );
-  }
+  const workers = manifest['workerd/cloudflare/workers'];
+  if (workers) verifyWorker(join(dir, 'workerd/dist'), workers.exports);
   write(join(dir, 'cli/dist/manifest.json'), `${JSON.stringify(manifest)}\n`);
 };
 

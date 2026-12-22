@@ -6,28 +6,17 @@
 
 import { API } from 'typescript/sync';
 import { emit } from './emit.ts';
-import { projectNode } from './node.ts';
-import { projectWeb } from './web.ts';
+import { type Host, hostNames, hosts } from './hosts.ts';
+
+const isHost = (name: string): name is Host => Object.hasOwn(hosts, name);
 
 const build = async (target = 'all') => {
-  if (
-    target !== 'web' &&
-    target !== 'node' &&
-    target !== 'cli' &&
-    target !== 'all'
-  )
+  if (target !== 'all' && target !== 'cli' && !isHost(target))
     throw new Error(`Unknown target: ${target}`);
   using api = new API();
-  const entries = [
-    ...(target === 'node'
-      ? []
-      : [projectWeb(api, 'window'), projectWeb(api, 'worker')]),
-    ...(target === 'web' ? [] : projectNode(api)),
-  ];
-  await emit(
-    api,
-    entries,
-    target === 'all' ? ['web', 'node', 'cli'] : [target],
-  );
+  const selected = isHost(target) ? [target] : hostNames;
+  const entries = selected.flatMap((name) => hosts[name].project(api));
+  await emit(api, entries, target === 'all' ? [...hostNames, 'cli'] : [target]);
 };
+
 await build(process.argv[2]);

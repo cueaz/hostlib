@@ -1,0 +1,17 @@
+{
+  "name": "@hostlib/dom-input",
+  "private": true,
+  "type": "module",
+  "devDependencies": {
+    "@typescript/dom-lib-generator": "catalog:",
+    "@mdn/browser-compat-data": "catalog:",
+    "@webref/css": "catalog:",
+    "@webref/elements": "catalog:",
+    "@webref/events": "catalog:",
+    "@webref/idl": "catalog:",
+    "bcd-idl-mapper": "catalog:",
+    "jsonc-parser": "catalog:",
+    "kdljs": "catalog:",
+    "webidl2": "catalog:"
+  }
+}

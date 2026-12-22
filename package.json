@@ -10,17 +10,21 @@
     "build": "node tools/generator/index.ts",
     "check": "pnpm run build && tsc -b && biome check",
     "format": "biome check --write",
-    "test": "pnpm run check && vitest run",
+    "test": "pnpm run check && vitest run && bash test/generated.sh",
     "test:pack": "node test/pack.ts",
-    "hostlib": "node packages/cli/bin.js"
+    "hostlib": "node packages/cli/bin.js",
+    "check:generated": "pnpm build && bash tools/generated.sh check"
   },
   "devDependencies": {
     "@biomejs/biome": "catalog:",
+    "@cloudflare/workers-types": "catalog:",
     "@tsconfig/bases": "catalog:",
     "@types/node": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:",
+    "workerd": "catalog:",
     "@hostlib/node": "workspace:*",
-    "@hostlib/web": "workspace:*"
+    "@hostlib/web": "workspace:*",
+    "@hostlib/workerd": "workspace:*"
   }
 }

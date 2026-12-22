@@ -1,0 +1,41 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended", "helpers:pinGitHubActionDigests"],
+  "packageRules": [
+    {
+      "matchManagers": ["npm"],
+      "matchDepTypes": ["pnpm.catalog.*"],
+      "rangeStrategy": "bump"
+    },
+    {
+      "matchPackageNames": ["workerd", "@cloudflare/workers-types"],
+      "groupName": "cloudflare runtime and declarations",
+      "minimumGroupSize": 2
+    },
+    {
+      "matchPackageNames": [
+        "@webref/**",
+        "@mdn/browser-compat-data",
+        "webidl2",
+        "bcd-idl-mapper",
+        "jsonc-parser",
+        "kdljs"
+      ],
+      "groupName": "dom generator inputs"
+    }
+  ],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["/^pnpm-workspace\\.yaml$/"],
+      "matchStrings": [
+        "https://codeload.github.com/microsoft/TypeScript-DOM-lib-generator/tar.gz/(?<currentDigest>[a-f0-9]{40})"
+      ],
+      "depNameTemplate": "microsoft/TypeScript-DOM-lib-generator",
+      "currentValueTemplate": "main",
+      "datasourceTemplate": "git-refs",
+      "packageNameTemplate": "https://github.com/microsoft/TypeScript-DOM-lib-generator",
+      "versioningTemplate": "git"
+    }
+  ]
+}
