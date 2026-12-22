@@ -1,46 +1,79 @@
 # hostlib
 
-Import the platform APIs your TypeScript file uses. A browser page, a worker,
-and a Node.js script can share one TypeScript project without making
-`document`, `process`, or `Buffer` available in every file.
+**Import browser, worker, and Node.js APIs in TypeScript without adding globals to every file.**
+
+## Why hostlib?
+
+You move a search indexer off the main thread and into a Web Worker. It still
+writes progress to `document.title`. If the page and worker share a TypeScript
+project with the DOM library enabled, that line can pass type checking and
+then crash the worker.
+
+TypeScript gives the files in a project a shared set of global declarations.
+Your page and worker run in different environments. **hostlib lets each module
+import the environment it uses**, so the editor can tell you which APIs belong
+there.
+
+In `indexer.ts`, the worker sends progress to the page.
 
 ```ts
-import { globals as page } from '@hostlib/web/window';
+import { globals as worker } from '@hostlib/web/dedicated-worker';
 
-export const showStatus = (message: string) => {
-  const status = page.document.querySelector('[role="status"]');
-  if (status) status.textContent = message;
+export const reportProgress = (percent: number) => {
+  worker.postMessage(percent);
+  // worker.document.title = 'Indexing';  // Property 'document' does not exist.
 };
 ```
 
-## Choose a package
+In `page.ts`, the page owns the document.
 
-| Where the file runs | Import from |
-| --- | --- |
-| Browser page | `@hostlib/web/window` |
-| Dedicated worker | `@hostlib/web/dedicated-worker` |
-| Shared worker | `@hostlib/web/shared-worker` |
-| Service worker | `@hostlib/web/service-worker` |
-| Audio worklet | `@hostlib/web/audio-worklet` |
-| Node.js | `@hostlib/node/<builtin>` or `@hostlib/node/globals` |
-| Cloudflare Workers | `@hostlib/workerd/globals`, `@hostlib/workerd/cloudflare/workers` |
+```ts
+import { globals as page, type Worker } from '@hostlib/web/window';
 
-Each package ships separately as ESM with its own declarations. To use the
-unpublished packages from this checkout, run the following in the repository
-with Node.js 24.19 and pnpm 12.30.1. Replace `web` with the package you need.
+export const showProgress = (indexer: Worker) => {
+  indexer.onmessage = (event) => {
+    page.document.title = `Indexing ${event.data}%`;
+  };
+};
+```
+
+Both files can use **one `tsconfig.json`**. With the [setup below](#getting-started),
+a bare `document` also fails to type-check in shared code. A reviewer can see
+when a change introduces a browser dependency by looking at the imports.
+
+## When to use it
+
+- **An app targets several runtimes.** Keep page, worker, and server entry
+  points in one project while giving each its own API completions.
+- **A library has a portable core.** Keep platform access in adapters and
+  make the inputs to shared functions explicit.
+- **Two platforms use the same name.** Import both versions of a type such
+  as `Request` under distinct names without merging their declarations.
+
+If your application runs in one environment, its standard global types may
+already be enough. If you need to prohibit a worker from importing page code,
+use project boundaries or import rules. TypeScript checks the environment you
+choose. It cannot infer where you will deploy a file.
+
+## Getting started
+
+The packages are currently available from this checkout. To try the example
+above, pack `@hostlib/web` from the repository root with Node.js 24.19 and
+pnpm 12.30.1.
 
 ```sh
 pnpm install --frozen-lockfile --ignore-scripts
 pnpm --filter @hostlib/web pack --pack-destination /tmp
 ```
 
-In your application, run `npm install /tmp/hostlib-web-0.0.0.tgz`.
+Install the tarball in your application.
 
-## Keep host APIs explicit
+```sh
+npm install /tmp/hostlib-web-0.0.0.tgz
+```
 
-For a project that should see only ECMAScript by default, use these compiler
-options. Existing projects can keep their DOM or Node types during migration.
-Any ambient types you keep will still be visible across the project.
+For an ESM project, start with ECMAScript globals only. Keep your existing
+module settings if your bundler already resolves package exports.
 
 ```json
 {
@@ -54,22 +87,41 @@ Any ambient types you keep will still be visible across the project.
 }
 ```
 
-Use a type-only import to describe an object without loading a runtime module.
-For example, this function can render into a page supplied by its caller.
+`lib` selects the built-in declarations. `types` controls automatic inclusion
+of installed type packages. You can migrate one file at a time while keeping
+your current settings. Any ambient declarations still loaded by the project
+remain visible to every file.
+
+## Choose an import
+
+| Where the code runs | Import from |
+| --- | --- |
+| Browser page | `@hostlib/web/window` |
+| Dedicated worker | `@hostlib/web/dedicated-worker` |
+| Shared worker | `@hostlib/web/shared-worker` |
+| Service worker | `@hostlib/web/service-worker` |
+| Audio worklet | `@hostlib/web/audio-worklet` |
+| Node.js globals | `@hostlib/node/globals` |
+| Node.js built-ins | Replace `node:` with `@hostlib/node/` |
+| Cloudflare Workers | `@hostlib/workerd/globals`, `@hostlib/workerd/cloudflare/workers` |
+
+At runtime, `globals` is the current environment's `globalThis`. The import
+selects its TypeScript type. It creates no new environment and adds no
+polyfills. Native module imports preserve the original functions and classes.
+
+### Compare two platforms without loading either
 
 ```ts
-import type { Document } from '@hostlib/web/window';
+import type { Request as BrowserRequest } from '@hostlib/web/window';
+import type { Request as WorkerRequest } from '@hostlib/workerd/globals';
 
-export const setTitle = (page: Document, title: string) => {
-  page.title = title;
-};
+export type WorkerOnlyKeys = Exclude<keyof WorkerRequest, keyof BrowserRequest>;
 ```
 
-At runtime, `globals` is the current realm's `globalThis`. Importing the window
-profile inside a worker cannot create a document. Choose the profile that
-matches where the code will run and check optional APIs before using them.
+Type-only imports disappear from the emitted JavaScript. This comparison
+finds differences in property names. Shared names can have different types.
 
-## Read a file in Node.js
+### Read a file in Node.js
 
 ```ts
 import { readFile } from '@hostlib/node/fs/promises';
@@ -78,12 +130,11 @@ export const readText = (path: string) => readFile(path, 'utf8');
 export const readBytes = (path: string) => readFile(path);
 ```
 
-The encoding selects a string or a Buffer. Replace the `node:` prefix of a
-built-in with `@hostlib/node/`, including nested paths such as
-`@hostlib/node/stream/promises`. See the [Node package](packages/node/README.md)
-for file handles, cancellation, and runtime compatibility.
+The first function returns a promise for a string. The second returns a
+promise for a Buffer. See [Node.js](packages/node/README.md) for file handles,
+cancellation, and runtime compatibility.
 
-## Serve a Cloudflare Worker
+### Serve a Cloudflare Worker
 
 ```ts
 import { globals, type ExportedHandler } from '@hostlib/workerd/globals';
@@ -95,7 +146,11 @@ export default {
 } satisfies ExportedHandler<{ GREETING: string }>;
 ```
 
-Configure the `GREETING` binding in your Worker deployment. See the
-[Workers package](packages/workerd/README.md) for class-based handlers,
+Configure the `GREETING` binding in your deployment. See
+[Cloudflare Workers](packages/workerd/README.md) for class-based handlers,
 [web profiles](packages/web/README.md) for worker selection, and the
-[CLI](packages/cli/README.md) to find which profiles expose an API.
+[CLI](packages/cli/README.md) to find which environments declare an API.
+
+## License
+
+[MIT](LICENSE)
