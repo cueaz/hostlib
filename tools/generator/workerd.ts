@@ -30,24 +30,53 @@ import {
 import type { API } from 'typescript/sync';
 import { projectAmbient } from './ambient.ts';
 import { analyze, type Entry } from './graph.ts';
-import { attribution } from './license.ts';
+import { auditGlobals, auditWorker } from './inventory.ts';
+import { attribution } from './notices.ts';
 import { options, validate } from './program.ts';
 
 const metadata = (name: string) =>
   JSON.parse(
     readFileSync(new URL(import.meta.resolve(`${name}/package.json`)), 'utf8'),
   ).version as string;
-const version = metadata('@cloudflare/workers-types');
-const release = metadata('workerd');
+const version = () => metadata('@cloudflare/workers-types');
+export const release = metadata('workerd');
 const releaseDate = (v: string) => {
   const match = /^\d+\.(\d{4})(\d{2})(\d{2})\.(\d+)$/.exec(v);
   if (!match) throw new Error(`Unknown Cloudflare version format: ${v}`);
   return { date: `${match[1]}-${match[2]}-${match[3]}`, patch: match[4] };
 };
 const { date, patch } = releaseDate(release);
-const declarations = releaseDate(version);
+export type Profile = {
+  compatibilityDate: string;
+  compatibilityFlags: string[];
+  experimental?: boolean;
+};
+export const standard: Profile = {
+  compatibilityDate: date,
+  compatibilityFlags: [],
+};
+export const validateProfile = (profile: Profile) => {
+  const { compatibilityDate: day, compatibilityFlags: flags } = profile;
+  if (
+    !/^\d{4}-\d{2}-\d{2}$/.test(day) ||
+    !Number.isFinite(Date.parse(day)) ||
+    new Date(day).toISOString().slice(0, 10) !== day ||
+    day > date
+  )
+    throw new Error(`Invalid compatibility date (maximum ${date}): ${day}`);
+  if (
+    new Set(flags).size !== flags.length ||
+    flags.some((flag) => !/^[a-z][a-z0-9_]*$/.test(flag))
+  )
+    throw new Error('Invalid or duplicate compatibility flag');
+  if (profile.experimental && (day !== date || flags.length))
+    throw new Error(
+      'Experimental RTTI cannot be combined with a date or flags',
+    );
+};
+
 export const workerInputs = () => ({
-  '@cloudflare/workers-types': version,
+  '@cloudflare/workers-types': version(),
   workerd: release,
   compatibilityDate: date,
   compatibilityFlags: [],
@@ -56,9 +85,10 @@ export const workerInputs = () => ({
 export const runWorker = (
   script: string,
   modules: Record<string, string> = {},
+  profile: Profile = standard,
 ) => {
-  if (date !== declarations.date || patch !== declarations.patch)
-    throw new Error('Update workerd and workers-types together');
+  validateProfile(profile);
+
   using dir = mkdtempDisposableSync(join(tmpdir(), 'hostlib-workerd-'));
   const files = Object.entries({ 'test.js': script, ...modules }).map(
     ([name, text], index) => {
@@ -71,21 +101,68 @@ export const runWorker = (
     config,
     `using Workerd = import "/workerd/workerd.capnp";
 const config :Workerd.Config = (services = [(name = "hostlib", worker = (
-  modules = [${files.join(',')}], compatibilityDate = "${date}"
+  modules = [${files.join(',')}], compatibilityDate = "${profile.compatibilityDate}", compatibilityFlags = ${JSON.stringify(profile.compatibilityFlags)}
 ))]);`,
   );
   return execFileSync(
     fileURLToPath(
       new URL('./bin/workerd', import.meta.resolve('workerd/package.json')),
     ),
-    ['test', config],
-    { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] },
+    ['test', '--experimental', config],
+    {
+      maxBuffer: 32 * 1024 * 1024,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+    },
   );
 };
 
-const inspect = () =>
+const runtimeTypes = (profile: Profile) => {
+  validateProfile(profile);
+  const path = profile.experimental
+    ? 'experimental'
+    : [profile.compatibilityDate, ...profile.compatibilityFlags].join('+');
+  const worker = readFileSync(
+    new URL('./worker.mjs', import.meta.resolve('workerd/package.json')),
+    'utf8',
+  );
+  const result = runWorker(
+    `
+import generator from './generator.mjs';
+export default { async test(){
+  const response=await generator.fetch(new Request('https://types.invalid/${path}'));
+  const body=await response.text();
+  if(!response.ok) throw new Error(body);
+  console.log(JSON.stringify(body));
+}};`,
+    { 'generator.mjs': worker },
+    {
+      compatibilityDate: '2024-01-01',
+      compatibilityFlags: ['nodejs_compat', 'rtti_api'],
+    },
+  );
+  return {
+    raw: JSON.parse(result) as string,
+    source: `workerd@${release}/${path}.d.ts`,
+  };
+};
+const standardTypes = () => {
+  const declarations = releaseDate(version());
+  if (date !== declarations.date || patch !== declarations.patch)
+    throw new Error('Update workerd and workers-types together');
+  const url = new URL(
+    './index.d.ts',
+    import.meta.resolve('@cloudflare/workers-types/package.json'),
+  );
+  return {
+    raw: readFileSync(url, 'utf8'),
+    source: `@cloudflare/workers-types@${version()}/index.d.ts`,
+  };
+};
+const inspect = (profile: Profile) =>
   JSON.parse(
-    runWorker(`
+    runWorker(
+      `
 import * as workers from 'cloudflare:workers';
 export default {test(){
   const names=new Set();
@@ -93,7 +170,10 @@ export default {test(){
     for(const key of Object.getOwnPropertyNames(value))names.add(key);
   }
   console.log(JSON.stringify({bindings:[...names],workers:Object.keys(workers)}));
-}};`),
+}};`,
+      {},
+      profile,
+    ),
   ) as { bindings: string[]; workers: string[] };
 
 // Follow the public export assignment instead of depending on the internal
@@ -212,17 +292,11 @@ export const readWorkers = (api: API, raw: string) => {
   return { isolated, namespace, types, native, modules };
 };
 
-export const projectWorkerd = (api: API): Entry[] => {
-  const source = `@cloudflare/workers-types@${version}/index.d.ts`;
-  const raw = readFileSync(
-    new URL(
-      './index.d.ts',
-      import.meta.resolve('@cloudflare/workers-types/package.json'),
-    ),
-    'utf8',
-  );
+export const projectWorkerd = (api: API, profile?: Profile): Entry[] => {
+  const { source, raw } = profile ? runtimeTypes(profile) : standardTypes();
   const { isolated, namespace, types, native, modules } = readWorkers(api, raw);
-  const runtime = inspect();
+  const runtime = inspect(profile ?? standard);
+  const notice = profile ? 'workerd-LICENSE.txt' : 'dist/workerd-LICENSE.txt';
   using dir = mkdtempDisposableSync(join(tmpdir(), 'hostlib-cf-'));
   const root = join(dir.path, 'globals.d.ts');
   writeFileSync(root, isolated);
@@ -232,7 +306,7 @@ export const projectWorkerd = (api: API): Entry[] => {
     'workerd/globals',
     source,
     'ServiceWorkerGlobalScope',
-    'dist/workerd-LICENSE.txt',
+    notice,
     new Set(runtime.bindings),
   );
   writeFileSync(root, globals.text);
@@ -245,7 +319,7 @@ export const projectWorkerd = (api: API): Entry[] => {
   // the same copyright notices when distributed separately.
   const moduleHeader = attribution(
     source,
-    'dist/workerd-LICENSE.txt',
+    notice,
     raw.match(/^Copyright .+$/gm) ?? [],
   );
   const text = [
@@ -307,7 +381,7 @@ export const projectWorkerd = (api: API): Entry[] => {
       source: `@hostlib/${path}.d.ts`,
     })),
   ]);
-  return [
+  const result: Entry[] = [
     globals,
     ...entries.map((entry) => ({
       ...entry,
@@ -315,11 +389,23 @@ export const projectWorkerd = (api: API): Entry[] => {
       surface: surfaces.get(entry.path)!,
     })),
   ];
+  const input = join(dir.path, 'upstream.d.ts');
+  writeFileSync(input, raw);
+  using original = api.createProgram([input], options);
+  validate(original);
+  auditGlobals(
+    original.getSourceFile(input)!,
+    globals,
+    new Set(runtime.bindings),
+  );
+  auditWorker(original, result.slice(1), runtime.workers);
+  return result;
 };
 
 export const verifyWorker = (
   dist: string,
   manifest: Record<string, { exports: string[] }>,
+  profile: Profile = standard,
 ) => {
   const modules: Record<string, string> = {
     'globals.js': readFileSync(join(dist, 'globals.js'), 'utf8'),
@@ -365,5 +451,6 @@ export default {
   }
 };`,
     modules,
+    profile,
   );
 };

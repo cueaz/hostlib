@@ -15,7 +15,7 @@ case "${1:-check}" in
   commit)
     git add -A -- "${paths[@]}"
     if ! git diff --cached --quiet -- "${paths[@]}"; then
-      git commit --only -m 'chore: regenerate host declarations' -- "${paths[@]}"
+      git commit --only -m 'fix: refresh generated host declarations' -- "${paths[@]}"
     fi
     ;;
   *) exit 2 ;;

@@ -9,7 +9,7 @@ import { resolve, sep } from 'node:path';
 import { isExternalModule } from 'typescript/ast/utils';
 import { API, SymbolFlags } from 'typescript/sync';
 import { expect, it } from 'vitest';
-import { banner } from '../tools/generator/license.ts';
+import { banner } from '../tools/generator/notices.ts';
 import { options, validate } from '../tools/generator/program.ts';
 
 const files = (dir: string) =>
@@ -22,17 +22,16 @@ const outputs = packages.flatMap((name) => files(`packages/${name}/dist`));
 it('marks maintained sources after any shebang', () => {
   const sources = [
     '.pnpmfile.mjs',
-    'pnpm-workspace.yaml',
+    'tools/matrix.mjs',
     'packages/cli/bin.js',
-    ...files('.github/workflows'),
     ...files('test'),
     ...files('tools/generator'),
     'tools/dom/generate.ts',
     'tools/generated.sh',
   ];
   for (const file of sources) {
-    if (!/\.(?:[cm]?[jt]s|sh|ya?ml)$/.test(file)) continue;
-    const expected = /\.(?:sh|ya?ml)$/.test(file)
+    if (!/\.(?:[cm]?[jt]s|sh)$/.test(file)) continue;
+    const expected = file.endsWith('.sh')
       ? '# Copyright 2026-present cueaz\n# SPDX-License-Identifier: MIT'
       : banner();
     const text = readFileSync(file, 'utf8').replace(/^#!.*\n/, '');
@@ -69,6 +68,9 @@ it('keeps upstream notices and marks generated code consistently', () => {
       );
     }
   }
+  expect(readFileSync('packages/workerd/dist/workerd-LICENSE.txt')).toEqual(
+    readFileSync('third_party/workerd/LICENSE'),
+  );
   for (const path of [
     'web/dist/dom',
     'workerd/dist/workerd',

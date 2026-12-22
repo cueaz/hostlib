@@ -14,6 +14,8 @@ import {
   SymbolFlags,
 } from 'typescript/sync';
 import type { Entry, Surface } from './graph.ts';
+import { record as decision } from './inventory.ts';
+import { auditNodeFiles } from './node-audit.ts';
 import { bindingShape, nodeBindings, resolveSymbol } from './node-bindings.ts';
 import {
   collectNode,
@@ -85,11 +87,18 @@ export const projectNode = (api: API): Entry[] => {
 
   const entries: Entry[] = [];
   const ids = new Map<number, string>();
+  const publicNodes = new Map<Surface, Map<string, Node[]>>();
   const roots: { symbol: HostSymbol; surface: Surface; name: string }[] = [];
   const resolve = (symbol: HostSymbol) => resolveSymbol(checker, symbol);
   const record = (surface: Surface, key: string, binding: HostSymbol) => {
     const symbol = resolve(binding);
     const name = binding.name;
+    const nodes = publicNodes.get(surface) ?? new Map<string, Node[]>();
+    nodes.set(
+      name,
+      symbol.declarations.map((d) => d.resolve()!),
+    );
+    publicNodes.set(surface, nodes);
     const id = `node/${key}#${name}`;
     const alias = ids.get(symbol.id);
     if (alias) surface.aliases[name] = alias;
@@ -200,5 +209,28 @@ export declare const globals: Globals;
     edges.delete(id);
     dependencies.push(...[...edges].sort());
   }
+  for (const entry of entries) {
+    entry.inventory = {};
+    const { surface } = entry;
+    for (const [space, names] of Object.entries({
+      type: surface.types,
+      value: surface.exports,
+      global: surface.globals ?? [],
+    })) {
+      for (const name of names) {
+        const target = surface.aliases[name] ?? surface.globalTargets[name];
+        const reason =
+          target ?? (commonJS.has(name) ? 'CommonJS wrapper' : undefined);
+        decision(
+          entry.inventory,
+          `${space}:${name}`,
+          target ? 'aliased' : 'transformed',
+          publicNodes.get(surface)?.get(name) ?? [],
+          reason,
+        );
+      }
+    }
+  }
+  auditNodeFiles(api, program, entries, node.root, undici.root);
   return entries;
 };

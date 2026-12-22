@@ -9,7 +9,7 @@ export const hooks = {
   beforePacking(manifest) {
     if (
       typeof manifest.name === 'string' &&
-      manifest.name.startsWith('@hostlib/')
+      (manifest.name === 'hostlib' || manifest.name.startsWith('@hostlib/'))
     ) {
       delete manifest.devDependencies;
       delete manifest.scripts;

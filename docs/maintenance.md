@@ -72,7 +72,7 @@ before merging an update. Each host has a different boundary.
 
 | Host | Changes picked up automatically | Changes requiring review |
 | --- | --- | --- |
-| Web | Members in the six configured profiles, including the current generator's iterable declarations | New profiles, a changed build entry point, a different registration structure, or changes to the declaration file layout |
+| Web | Members in existing profiles and new flavors with a matching GlobalScope interface | Ambiguous scopes, a changed build entry point, a different registration structure, or changes to the declaration file layout |
 | Node | Canonical `node:` modules, nested paths, overloads and merged declarations in the active type program | New dependency packages beyond Undici, new kinds of global augmentation, package layout changes, or built-ins absent from the declarations |
 | workerd | Standard globals and supported `cloudflare:*` module declarations | New ambient patterns, experimental declarations, deployment-specific flags, new declaration kinds, or a different module export structure |
 
@@ -92,7 +92,38 @@ was selected or that every compatibility date behaves the same way.
 The upgrade fixtures exercise a new nested Node module, reformatted and
 reordered Web registrations, and Cloudflare namespace renames and merged
 interfaces. They also exercise failures for unrecognized source structures.
-Run the full suite on the actual lockfile update before accepting it.
+The CI matrix also installs independently pinned releases in temporary
+workspaces. Each job changes one host, confirms the resolved versions,
+compares coverage and runs the complete consumer pack test. Reproduce
+with `node tools/matrix.mjs web`, `node tools/matrix.mjs node` or
+`node tools/matrix.mjs workerd`. Refresh the pins periodically.
+
+## Reviewing coverage
+
+Read `packages/cli/dist/coverage.json` or run `pnpm hostlib coverage`.
+Every indexed record is emitted, aliased, transformed or explicitly excluded.
+Unrecognized structures stop generation. Source lines identify overloads and
+merged declarations. Review changes in `tools/contracts/workerd-exclusions.json`
+against the runtime probe. Standard tests require the exact exclusion list.
+
+Web globals are enumerated from the original declaration tree. Worker modules
+are checked against a separate compiler program built from the unmodified
+upstream file. For Node, the verifier checks aliases and the sequence of
+original statements in each emitted file, including internal support types.
+The public index tracks type and value spaces separately. Nested declarations
+contribute to their containing signature. `source:` records include implementation
+dependencies, so a change there can leave the public API intact.
+
+On pull requests CI compares the base and candidate snapshots. Inspect the
+report for removals, changed declarations and newly excluded values. Fingerprints
+detect source changes, including internal formatting. They do not establish
+semantic compatibility. Runtime-only values without a declaration are never
+invented as typed exports.
+
+Use Biome on maintained sources. Regenerate emitted files instead of formatting
+them in place. Original declaration text, upstream notices and source positions
+are part of the verification contract. Consumer tests also run the generated
+JavaScript and compile installed declarations with library checking enabled.
 
 ## Release policy
 
@@ -103,23 +134,24 @@ minor for compatible additions. Treat narrower parameter types, changed
 overload resolution, removed paths and higher compiler requirements as
 potential breaking changes. Document migrations before releasing.
 
-Choose versions after reviewing generated diffs. Update the affected
-package manifests and rebuild. Release the CLI separately when its bundled
-index changes. Compare `dist/versions.json` across releases for the exact
-inputs. Dependency automation neither decides compatibility nor publishes.
+Review the proposed versions and generated diffs on each release PR.
+Release Please updates the package manifest and any corresponding version
+records in the host and CLI. Release the CLI independently when its bundled
+index changes. See [Publishing](publishing.md) for the first release and retries.
 
 ## Licensing
 
 Keep the MIT banner on hostlib sources, tests and generated JavaScript.
-Place it after a shebang. Use comment lines in shell and workflow files.
-Keep JSON, lockfiles and verbatim third-party texts free of added banners.
+Place it after a shebang. Use comment lines in shell scripts.
+Keep YAML, JSON, lockfiles and verbatim third-party texts free of added banners.
 
 For adapted declarations, identify the source and preserve upstream notices.
 Use the copyright holder from the root `LICENSE` for hostlib's modifications
 only. Mark adapted Web and workerd declarations with both MIT and Apache-2.0.
 Point each header to the corresponding license files in the package.
 
-pnpm includes the root MIT license in each tarball. Keep upstream licenses
+pnpm includes the root MIT license in each tarball. The Apache license in `third_party/workerd/LICENSE` comes from the matching
+workerd repository because its npm package omits the text. Keep upstream licenses
 alongside generated declarations and verify the installed files before
 publishing.
 

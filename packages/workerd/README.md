@@ -1,6 +1,6 @@
 # @hostlib/workerd
 
-**Write Cloudflare Workers with explicit imports for Worker globals, handler types, and native classes.**
+Write Cloudflare Workers with explicit imports for Worker globals, handler types, and native classes.
 
 ## Why use it?
 
@@ -80,6 +80,21 @@ corresponding runtime module. For example, local workerd can fail to load
 For Pages assets, import the `AssetModule` type from `@hostlib/workerd/assets`
 to describe a module supplied by your bundler. Your project controls asset
 resolution. This package does not register a global `assets:*` wildcard.
+
+## Target a different compatibility date
+
+Install the optional CLI and its code generation peers to produce a local
+profile for your deployment.
+
+```sh
+npm install -D hostlib typescript@7.1.2 workerd@1.20261217.1
+npx hostlib workerd --date 2025-05-01 --flag nodejs_compat --out ./worker-api
+```
+
+Import `globals` and `ExportedHandler` from `./worker-api/globals.js` in a
+module next to that directory. You can compare the profile's `coverage.json`
+with another profile using `npx hostlib compare old.json new.json`.
+Deployment bindings remain specific to your application.
 
 ## Versions
 

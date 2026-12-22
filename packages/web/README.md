@@ -1,6 +1,6 @@
 # @hostlib/web
 
-**Give each TypeScript module the browser APIs of a page, worker, or audio worklet.**
+Give each TypeScript module the browser APIs of a page, worker, or audio worklet.
 
 ## Why use it?
 

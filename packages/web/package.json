@@ -37,6 +37,10 @@
     "./globals/audio-worklet": {
       "types": "./dist/audio-worklet.d.ts",
       "default": "./dist/globals.js"
+    },
+    "./globals/*": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
     }
   },
   "files": [

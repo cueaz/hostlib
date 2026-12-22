@@ -39,7 +39,7 @@ export const hosts = {
     pkg: workerd,
     inputs: workerInputs,
     project: projectWorkerd,
-    license: new URL('../contracts/workerd-LICENSE.txt', import.meta.url),
+    license: new URL('../../third_party/workerd/LICENSE', import.meta.url),
     notice: 'workerd-LICENSE.txt',
   },
 } as const;

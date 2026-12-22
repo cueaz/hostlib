@@ -1,6 +1,6 @@
 # @hostlib/node
 
-**Import Node.js built-ins and global types without introducing Node globals into every TypeScript file.**
+Import Node.js built-ins and global types without introducing Node globals into every TypeScript file.
 
 ## Why use it?
 

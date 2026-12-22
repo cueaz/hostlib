@@ -44,6 +44,7 @@ export type Surface = {
 };
 
 export type Entry = {
+  inventory?: import('./inventory.ts').Inventory;
   path: string;
   surface: Surface;
   readonly original: string;

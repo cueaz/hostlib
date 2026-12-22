@@ -5,12 +5,16 @@
  * SPDX-License-Identifier: MIT
  */
 
+import { readFileSync } from 'node:fs';
 import manifest from './dist/manifest.json' with { type: 'json' };
 import versions from './dist/versions.json' with { type: 'json' };
 import pkg from './package.json' with { type: 'json' };
 
 const usage = `hostlib --version
 hostlib versions
+hostlib coverage
+hostlib compare <before.json> [after.json]
+hostlib workerd (--date <yyyy-mm-dd> [--flag <name>]... | --experimental) --out <directory>
 hostlib list
 hostlib find <name>
 hostlib explain <profile> <name>
@@ -74,13 +78,73 @@ const explain = (path, name) => {
     .join('\n');
 };
 
-const run = ([command, ...args]) => {
+const readSnapshot = (file) => {
+  const data = JSON.parse(readFileSync(file, 'utf8'));
+  if (
+    data.schema !== 1 ||
+    !data.profiles ||
+    Array.isArray(data.profiles) ||
+    typeof data.profiles !== 'object'
+  )
+    throw new Error('Unsupported coverage snapshot');
+  const records = new Map();
+  for (const [path, items] of Object.entries(data.profiles)) {
+    for (const [key, item] of Object.entries(items)) {
+      if (
+        !['emitted', 'aliased', 'transformed', 'excluded'].includes(
+          item.status,
+        ) ||
+        !/^[a-f0-9]{64}$/.test(item.signature)
+      )
+        throw new Error(`Invalid coverage record ${key}`);
+      records.set(`${path}#${key}`, item);
+    }
+  }
+  if (!records.size) throw new Error('Empty snapshot');
+  return records;
+};
+const snapshot = new URL('./dist/coverage.json', import.meta.url);
+const compare = (before, after) => {
+  const changes = { added: [], removed: [], changed: [], exclusions: [] };
+  for (const key of [...new Set([...before.keys(), ...after.keys()])].sort()) {
+    const a = before.get(key);
+    const b = after.get(key);
+    if (
+      a?.status === b?.status &&
+      a?.signature === b?.signature &&
+      a?.reason === b?.reason
+    )
+      continue;
+    if (a?.status === 'excluded' || b?.status === 'excluded') {
+      changes.exclusions.push({ key, from: a?.reason, to: b?.reason });
+      if (!a || !b || a.status === b.status) continue;
+    }
+    if (!a || a.status === 'excluded') changes.added.push(key);
+    else if (!b || b.status === 'excluded') changes.removed.push(key);
+    else changes.changed.push(key);
+  }
+  return changes;
+};
+
+const run = async ([command, ...args]) => {
   const [left, right] = args;
   const entries = Object.entries(manifest);
   if (!command || command === '--help') return usage;
   if (command === '--version' && !args.length) return pkg.version;
   if (command === 'versions' && !args.length)
     return JSON.stringify(versions, null, 2);
+  if (command === 'coverage' && !args.length)
+    return readFileSync(snapshot, 'utf8').trimEnd();
+  if (command === 'compare' && (args.length === 1 || args.length === 2))
+    return JSON.stringify(
+      compare(readSnapshot(left), readSnapshot(right ?? snapshot)),
+      null,
+      2,
+    );
+  if (command === 'workerd') {
+    const { generateProfile } = await import('./dist/profile/profile.js');
+    return generateProfile(args);
+  }
   if (command === 'list' && !args.length) {
     return entries.map(([path, api]) => `${path}  ${api.source}`).join('\n');
   }
@@ -118,4 +182,13 @@ const run = ([command, ...args]) => {
   return usage;
 };
 
-console.log(run(process.argv.slice(2)));
+try {
+  console.log(await run(process.argv.slice(2)));
+} catch (error) {
+  console.error(
+    error.code === 'ERR_MODULE_NOT_FOUND'
+      ? 'Install the optional typescript and workerd peers for profile generation.'
+      : error.message,
+  );
+  process.exitCode = 1;
+}

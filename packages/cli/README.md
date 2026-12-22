@@ -1,6 +1,6 @@
-# @hostlib/cli
+# hostlib
 
-**Find which environments declare an API, compare their globals, and trace a type back to its source.**
+Find host APIs, compare declaration snapshots, and generate Cloudflare Worker profiles.
 
 ## Why use it?
 
@@ -15,7 +15,7 @@ individual runtime packages.
 Use Node.js 24.11 or newer. Install the CLI as a development dependency.
 
 ```sh
-npm install --save-dev @hostlib/cli
+npm install --save-dev hostlib
 ```
 
 ## Usage
@@ -68,3 +68,47 @@ package version and its upstream inputs, including the Worker compatibility date
 Use the profile names printed by `list` as arguments to `diff` and
 `explain`. The index describes the CLI release. It does not inspect your
 installed packages or detect runtime features in your deployment.
+
+### Check an upgrade
+
+Save a snapshot before upgrading the CLI. After the upgrade, compare that
+file with the new bundled declarations.
+
+```sh
+npx hostlib coverage > before.json
+npm update hostlib
+npx hostlib compare before.json
+```
+
+The JSON report lists additions, removals, changed declarations and
+exclusions. To compare two saved files, pass the newer file as the second
+argument. Each snapshot records source lines, a declaration fingerprint
+and the reason for each exclusion. For example, a Worker binding can have
+a type declaration even though the selected runtime has no matching value.
+
+A changed fingerprint warrants review. It includes overloads and nested
+members, so an edit to a member changes its containing interface. Formatting
+and comments inside a declaration can also change the fingerprint.
+Run your type checks to determine the impact on your code.
+
+### Generate a Worker profile
+
+The profile command needs the optional TypeScript and workerd peers.
+Install the versions listed in the CLI's peer dependencies. Use the same
+compatibility date and flags as your deployment.
+
+```sh
+npm install -D typescript@7.1.2 workerd@1.20261217.1
+npx hostlib workerd --date 2025-05-01 --flag nodejs_compat --out ./worker-api
+```
+
+Repeat `--flag` for additional flags. Pick a new directory for each run.
+From the parent directory, import `globals` from `./worker-api/globals.js`
+and native modules from paths such as `./worker-api/cloudflare/sockets.js`.
+The output includes `coverage.json` and `versions.json`.
+
+For a preview of experimental declarations, run
+`npx hostlib workerd --experimental --out ./preview-api`. The experimental
+schema is independent of date and flag selections. The CLI checks runtime
+values against the installed workerd binary at its latest supported date.
+Some hosted services require deployment to test.

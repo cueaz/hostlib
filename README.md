@@ -1,6 +1,6 @@
 # hostlib
 
-**Import browser, worker, and Node.js APIs in TypeScript without adding globals to every file.**
+Import browser, worker, and Node.js APIs in TypeScript without adding globals to every file.
 
 ## Why hostlib?
 
@@ -65,9 +65,11 @@ uses `@hostlib/web` alone.
 | [@hostlib/web](packages/web/README.md) | Type browser pages, workers, and audio worklets | `npm install @hostlib/web` |
 | [@hostlib/node](packages/node/README.md) | Use Node.js built-ins and globals in server modules | `npm install @hostlib/node` |
 | [@hostlib/workerd](packages/workerd/README.md) | Write Cloudflare Workers with typed bindings | `npm install @hostlib/workerd` |
-| [@hostlib/cli](packages/cli/README.md) | Find APIs and compare environments from the terminal | `npm install -D @hostlib/cli` |
+| [hostlib](packages/cli/README.md) | Find APIs and compare environments from the terminal | `npm install -D hostlib` |
 
-The libraries ship as ESM with TypeScript declarations. The CLI is optional.
+The libraries ship as ESM with TypeScript declarations. The optional
+`hostlib` CLI can also compare release snapshots and generate a local
+Worker profile for a specific compatibility date and set of flags.
 
 ### Configure TypeScript
 

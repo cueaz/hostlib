@@ -235,7 +235,7 @@ catalogs:
       specifier: 1.20261217.1
       version: 1.20261217.1
 
-pnpmfileChecksum: sha256-AB4j5BR5NxC/oVJ0dMfUPgNKhKpH/L/UrQNKOg/06nI=
+pnpmfileChecksum: sha256-lG1SYDVtJBXrq4492kH7qKoyIi9WfxxILzf0Zbf8FmQ=
 
 importers:
 
@@ -272,7 +272,14 @@ importers:
         specifier: 'catalog:'
         version: 1.20261217.1
 
-  packages/cli: {}
+  packages/cli:
+    dependencies:
+      typescript:
+        specifier: 'catalog:'
+        version: 7.1.2
+      workerd:
+        specifier: 'catalog:'
+        version: 1.20261217.1
 
   packages/node: {}
 

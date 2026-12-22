@@ -6,7 +6,8 @@
 
 import type { API } from 'typescript/sync';
 import { analyze, type Entry } from './graph.ts';
-import { attribution } from './license.ts';
+import { auditGlobals } from './inventory.ts';
+import { attribution } from './notices.ts';
 import { options, validate } from './program.ts';
 
 export const projectAmbient = (
@@ -51,7 +52,7 @@ export type { Globals, ${surface.types.join(', ')} };
 `;
   surface.types.unshift('Globals');
   surface.exports.push('globals');
-  return {
+  const entry: Entry = {
     path,
     original,
     text,
@@ -62,4 +63,6 @@ export type { Globals, ${surface.types.join(', ')} };
       scope,
     },
   };
+  auditGlobals(file, entry, available);
+  return entry;
 };

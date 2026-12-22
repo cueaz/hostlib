@@ -5,6 +5,7 @@
  */
 
 import { deepStrictEqual, strictEqual } from 'node:assert';
+import { execFileSync } from 'node:child_process';
 import {
   copyFileSync,
   existsSync,
@@ -20,7 +21,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import type { API } from 'typescript/sync';
 import type { Entry } from './graph.ts';
 import { type Host, hosts } from './hosts.ts';
-import { banner } from './license.ts';
+import { runtimeModule } from './runtime.ts';
 import { verify } from './verify.ts';
 import { verifyWorker } from './workerd.ts';
 
@@ -65,19 +66,12 @@ const createManifest = (entries: Entry[]) => {
 
 const emitRuntime = async (
   files: Map<string, string>,
-  { native, path, surface }: Entry,
+  entry: Entry,
   js: string,
 ) => {
+  const { native, path, surface } = entry;
   const builtin = native?.startsWith('node:');
-  const runtime =
-    surface.exports.length === 0 && !native
-      ? 'export {};\n'
-      : builtin
-        ? `export * from '${native}';\nexport { default } from '${native}';\n`
-        : native
-          ? `export { ${surface.exports.join(', ')} } from '${native}';\n`
-          : 'export const globals = globalThis;\n';
-  const code = `${banner()}\n${runtime}`;
+  const code = runtimeModule(entry);
   if (files.has(js))
     strictEqual(files.get(js), code, `Conflicting output ${path}`);
   else {
@@ -101,6 +95,32 @@ const emitRuntime = async (
 
   for (const name of expected)
     strictEqual(module[name], original[name], `${path}#${name}`);
+};
+
+const compileProfile = (dir: string) => {
+  const output = join(dir, 'cli/dist/profile');
+  execFileSync(
+    process.execPath,
+    [
+      fileURLToPath(
+        new URL('./bin/tsc', import.meta.resolve('typescript/package.json')),
+      ),
+      '--ignoreConfig',
+      '--target',
+      'esnext',
+      '--module',
+      'nodenext',
+      '--strict',
+      '--types',
+      'node',
+      '--rewriteRelativeImportExtensions',
+      '--outDir',
+      output,
+      fileURLToPath(new URL('./profile.ts', import.meta.url)),
+    ],
+    { stdio: 'inherit' },
+  );
+  copyFileSync(hosts.workerd.license, join(output, hosts.workerd.notice));
 };
 
 const stage = async (api: API, dir: string, entries: Entry[]) => {
@@ -192,6 +212,16 @@ const stage = async (api: API, dir: string, entries: Entry[]) => {
     join(dir, 'cli/dist/versions.json'),
     `${JSON.stringify(versions, null, 2)}\n`,
   );
+  const coverage = Object.fromEntries(
+    entries.map((entry) => {
+      if (!entry.inventory) throw new Error(`Missing inventory: ${entry.path}`);
+      return [entry.path, entry.inventory];
+    }),
+  );
+  write(
+    join(dir, 'cli/dist/coverage.json'),
+    `${JSON.stringify({ schema: 1, profiles: coverage })}\n`,
+  );
   write(join(dir, 'cli/dist/manifest.json'), `${JSON.stringify(manifest)}\n`);
 };
 
@@ -208,6 +238,7 @@ export const emit = async (
   let preserveBackup = false;
   try {
     await stage(api, dir, entries);
+    if (targets.includes('cli')) compileProfile(dir);
     for (const target of targets) {
       const dest = join(root, target, 'dist');
       const backup = join(dir, `old-${target}`);

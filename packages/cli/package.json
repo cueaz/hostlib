@@ -1,5 +1,5 @@
 {
-  "name": "@hostlib/cli",
+  "name": "hostlib",
   "version": "0.1.0",
   "description": "Inspect hostlib API surfaces",
   "license": "MIT",
@@ -18,13 +18,24 @@
   },
   "files": [
     "bin.js",
-    "dist/manifest.json",
-    "dist/versions.json"
+    "dist"
   ],
   "engines": {
     "node": ">=24.11.0"
   },
   "scripts": {
     "prepack": "node ../../tools/generator/index.ts cli"
+  },
+  "peerDependencies": {
+    "typescript": "catalog:",
+    "workerd": "catalog:"
+  },
+  "peerDependenciesMeta": {
+    "typescript": {
+      "optional": true
+    },
+    "workerd": {
+      "optional": true
+    }
   }
 }

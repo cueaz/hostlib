@@ -31,7 +31,7 @@ import {
   isVariableStatement,
 } from 'typescript/ast/is';
 import type { Program } from 'typescript/sync';
-import { attribution } from './license.ts';
+import { attribution } from './notices.ts';
 
 const metadata = (path: string) => {
   const { name, version, types } = JSON.parse(readFileSync(path, 'utf8'));

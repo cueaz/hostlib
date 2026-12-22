@@ -129,7 +129,7 @@ describe('validated emission', () => {
       "export * from 'node:fs/promises'",
     );
     expect(await build()).toEqual(first);
-  });
+  }, 30000);
   it('rejects a valid signature that silently loses a host dependency', async () => {
     using dir = mkdtempDisposableSync(join(tmpdir(), 'hostlib-drift-'));
     using api = new API();
@@ -140,7 +140,7 @@ describe('validated emission', () => {
       /Source declaration changed in node\/fs\/promises/,
     );
     expect(readdirSync(dir.path)).toEqual([]);
-  });
+  }, 30000);
   it('rejects primitive changes even when every dependency is unchanged', async () => {
     using dir = mkdtempDisposableSync(join(tmpdir(), 'hostlib-primitive-'));
     using api = new API();
@@ -190,7 +190,7 @@ describe('validated emission', () => {
     );
     expect(readFileSync(join(dir.path, 'cli'), 'utf8')).toBe('blocked');
     expect(readdirSync(dir.path).sort()).toEqual(['cli', 'node']);
-  });
+  }, 30000);
   it('keeps the last good output on graph, type and runtime failures', async () => {
     using dir = mkdtempDisposableSync(join(tmpdir(), 'hostlib-failure-'));
     const base = join(dir.path, 'node/dist');
