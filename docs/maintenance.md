@@ -113,12 +113,15 @@ inputs. Dependency automation neither decides compatibility nor publishes.
 Keep the MIT banner on hostlib sources, tests and generated JavaScript.
 Place it after a shebang. Use comment lines in shell and workflow files.
 Keep JSON, lockfiles and verbatim third-party texts free of added banners.
-Mark adapted Web and workerd declarations with both MIT and Apache-2.0
-and identify the source. Limit the cueaz copyright to modifications
-in adapted declarations. Preserve upstream attributions and point to the
-exact license files inside the package. pnpm includes the
-root MIT license in each tarball. Keep the upstream texts alongside generated
-declarations and check the installed packages before publishing.
+
+For adapted declarations, identify the source and preserve upstream notices.
+Use the copyright holder from the root `LICENSE` for hostlib's modifications
+only. Mark adapted Web and workerd declarations with both MIT and Apache-2.0.
+Point each header to the corresponding license files in the package.
+
+pnpm includes the root MIT license in each tarball. Keep upstream licenses
+alongside generated declarations and verify the installed files before
+publishing.
 
 ## Dependency automation
 
