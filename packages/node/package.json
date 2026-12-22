@@ -15,22 +15,22 @@
   },
   "exports": {
     "./globals": {
-      "types": "./globals.d.ts",
-      "default": "./globals.js"
+      "types": "./dist/globals.d.ts",
+      "default": "./dist/globals.js"
     },
     "./buffer": {
-      "types": "./buffer.d.ts",
-      "default": "./buffer.js"
+      "types": "./dist/buffer.d.ts",
+      "default": "./dist/buffer.js"
     },
     "./fs/promises": {
-      "types": "./fs/promises.d.ts",
-      "default": "./fs/promises.js"
+      "types": "./dist/fs/promises.d.ts",
+      "default": "./dist/fs/promises.js"
     }
   },
   "files": [
-    "*.js",
-    "*.d.ts",
-    "fs/*.js",
-    "fs/*.d.ts"
-  ]
+    "dist"
+  ],
+  "scripts": {
+    "prepack": "node ../../tools/generator/index.ts node"
+  }
 }

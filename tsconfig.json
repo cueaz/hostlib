@@ -6,6 +6,11 @@
     "resolveJsonModule": true,
     "allowImportingTsExtensions": true
   },
-  "include": ["packages/node/package.json", "tools/**/*.ts", "test/*.test.ts"],
+  "include": [
+    "packages/node/package.json",
+    "packages/web/package.json",
+    "tools/generator/**/*.ts",
+    "test/*.ts"
+  ],
   "references": [{ "path": "./test/isolated" }, { "path": "./test/dom" }]
 }

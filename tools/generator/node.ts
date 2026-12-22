@@ -5,51 +5,39 @@
  */
 
 import { fileURLToPath } from 'node:url';
-import { type API, SymbolFlags } from 'typescript/sync';
+import type { API } from 'typescript/sync';
 import pkg from '../../packages/node/package.json' with { type: 'json' };
+import { analyze, type Entry } from './graph.ts';
+import { options, validate } from './program.ts';
 
-// Reflect the public entry points so the CLI cannot drift from the Node package.
-export const indexNode = (api: API) => {
-  const entries = Object.entries(pkg.exports).map(([path, entry]) => ({
-    path: path.replace('./', 'node/'),
-    file: fileURLToPath(
-      new URL(`../../packages/node/${entry.types}`, import.meta.url),
-    ),
-  }));
+export const projectNode = (api: API): Entry[] => {
+  const entries = Object.keys(pkg.exports).map((key) => {
+    const path = key.replace('./', 'node/');
+    const source = `contracts/${path}.d.ts`;
+    return {
+      path,
+      source,
+      filename: fileURLToPath(new URL(`../${source}`, import.meta.url)),
+    };
+  });
   using program = api.createProgram(
-    entries.map(({ file }) => file),
-    { types: [], lib: ['es2024'] },
+    entries.map((entry) => entry.filename),
+    options,
   );
-  const checker = program.getProject().checker;
-  return Object.fromEntries(
-    entries.map(({ path, file }) => {
-      const module = checker.getSymbolOfSourceFile(file);
-      if (!module) throw new Error(`Missing module: ${path}`);
-      const symbols = checker.getExportsOfModule(module);
-      const scope = symbols.find((symbol) => symbol.name === 'Globals');
-      const globals =
-        scope &&
-        checker
-          .getDeclaredTypeOfSymbol(scope)
-          .getProperties()
-          .map((property) => property.name)
-          .filter((name) => name !== 'globalThis')
-          .sort();
-      const names = (flags: SymbolFlags) =>
-        symbols
-          .filter((symbol) => symbol.flags & flags)
-          .map((symbol) => symbol.name)
-          .sort();
-      return [
-        path,
-        {
-          source: 'hostlib Node subset',
-          globals,
-          exports: names(SymbolFlags.Value),
-          // The only aliases in the curated declarations are explicit type re-exports.
-          types: names(SymbolFlags.Type | SymbolFlags.Alias),
-        },
-      ];
-    }),
-  );
+  validate(program);
+  const inputs = entries.map(({ path, filename, source }) => {
+    const file = program.getSourceFile(filename);
+    if (!file) throw new Error(`Missing input: ${source}`);
+    return { path, source, file, ambient: false };
+  });
+  const surfaces = analyze(program.getProject().checker, inputs);
+  return inputs.map(({ path, file }) => {
+    const surface = surfaces.get(path)!;
+    return {
+      path,
+      surface,
+      text: file.text,
+      ...(surface.globals ? {} : { native: path.replace('node/', 'node:') }),
+    };
+  });
 };

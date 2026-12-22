@@ -52,3 +52,27 @@ describe('hostlib', () => {
     expect(() => cli('diff', 'web/window', 'unknown')).toThrow();
   });
 });
+
+describe('hostlib explain', () => {
+  it('resolves the same declaration through the global and native module', () => {
+    expect(cli('explain', 'node/globals', 'Buffer')).toBe(
+      cli('explain', 'node/buffer', 'Buffer'),
+    );
+    const readFile = cli('explain', 'node/fs/promises', 'readFile');
+    expect(readFile).toContain('node/buffer#Buffer');
+    expect(readFile).toContain('Reachable declarations excluding root (1)');
+  });
+  it('keeps dependencies in the selected web profile', () => {
+    for (const path of ['web/window', 'web/worker']) {
+      const text = cli('explain', path, 'fetch');
+      expect(text).toContain('typescript@7.1.2/');
+      expect(text.match(/^ {2}.+$/gm)).toEqual(
+        ['RequestInfo', 'RequestInit', 'Response', 'URL'].map(
+          (name) => `  ${path}#${name}`,
+        ),
+      );
+    }
+    expect(() => cli('explain', 'web/worker', 'document')).toThrow();
+    expect(() => cli('explain', 'web/window', '__proto__')).toThrow();
+  });
+});

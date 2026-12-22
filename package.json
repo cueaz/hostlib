@@ -11,6 +11,7 @@
     "check": "pnpm run build && tsc -b && biome check",
     "format": "biome check --write",
     "test": "pnpm run check && vitest run",
+    "test:pack": "node test/pack.ts",
     "hostlib": "node packages/cli/bin.js"
   },
   "devDependencies": {
