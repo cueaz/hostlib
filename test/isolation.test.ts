@@ -42,15 +42,32 @@ it('marks maintained sources after any shebang', () => {
 
 it('keeps upstream notices and marks generated code consistently', () => {
   for (const file of outputs.filter((name) => /\.(?:js|cts|ts)$/.test(name))) {
-    const license =
-      file.endsWith('.js') ||
-      file.endsWith('.cts') ||
-      file.includes(`${sep}node${sep}`)
-        ? 'MIT'
-        : 'MIT AND Apache-2.0';
-    expect(readFileSync(file, 'utf8').startsWith(banner(license)), file).toBe(
-      true,
+    const text = readFileSync(file, 'utf8');
+    if (file.endsWith('.js')) {
+      expect(text.startsWith(banner()), file).toBe(true);
+      continue;
+    }
+    const header = text.slice(0, text.indexOf('*/'));
+    expect(header, file).toContain(' * Adapted from ');
+    expect(header, file).toContain(
+      ' * Modifications Copyright 2026-present cueaz',
     );
+    if (file.includes(`${sep}node${sep}`)) {
+      const dependency = file.includes(`${sep}undici${sep}`)
+        ? 'undici'
+        : 'node';
+      const notice = `dist/${dependency}-LICENSE.txt`;
+      const copyright = readFileSync(`packages/node/${notice}`, 'utf8').match(
+        /Copyright .+/,
+      )![0];
+      expect(header, file).toContain(copyright);
+      expect(header, file).toContain(notice);
+      expect(header, file).toContain('SPDX-License-Identifier: MIT\n');
+    } else {
+      expect(header, file).toContain(
+        'SPDX-License-Identifier: MIT AND Apache-2.0',
+      );
+    }
   }
   for (const path of [
     'web/dist/dom',

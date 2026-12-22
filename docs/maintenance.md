@@ -114,7 +114,9 @@ Keep the MIT banner on hostlib sources, tests and generated JavaScript.
 Place it after a shebang. Use comment lines in shell and workflow files.
 Keep JSON, lockfiles and verbatim third-party texts free of added banners.
 Mark adapted Web and workerd declarations with both MIT and Apache-2.0
-and identify the source. Preserve upstream attributions. pnpm includes the
+and identify the source. Limit the cueaz copyright to modifications
+in adapted declarations. Preserve upstream attributions and point to the
+exact license files inside the package. pnpm includes the
 root MIT license in each tarball. Keep the upstream texts alongside generated
 declarations and check the installed packages before publishing.
 

@@ -28,6 +28,7 @@ export const projectWeb = (api: API) => {
       `web/globals/${name}`,
       `TypeScript-DOM-lib-generator@${revision}/${file}`,
       scope,
+      'dist/dom-LICENSE.txt',
     );
   });
 };

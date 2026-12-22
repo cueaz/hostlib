@@ -14,12 +14,12 @@ import {
   SymbolFlags,
 } from 'typescript/sync';
 import type { Entry, Surface } from './graph.ts';
-import { banner } from './license.ts';
 import { bindingShape, nodeBindings, resolveSymbol } from './node-bindings.ts';
 import {
   collectNode,
   local,
   node,
+  nodeHeader,
   renderNode,
   scope,
   undici,
@@ -134,8 +134,7 @@ export const projectNode = (api: API): Entry[] => {
   }
   const loader = globals.exports.filter((name) => commonJS.has(name));
   globals.exports = ['globals'];
-  const facade = `${banner()}
-// Adapted by hostlib from ${node.source}
+  const facade = `${nodeHeader}
 import type * as Scope from './_internal/scope.cjs';
 export type { ${globals.types.join(', ')} } from './_internal/scope.cjs';
 export type CommonJS = Pick<typeof Scope, ${loader.map((n) => JSON.stringify(n)).join(' | ')}>;

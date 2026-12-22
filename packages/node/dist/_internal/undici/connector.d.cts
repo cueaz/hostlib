@@ -1,9 +1,11 @@
 /**
  * @license
- * Copyright 2026-present cueaz
+ * Adapted from undici-types@8.9.0
+ * Copyright (c) Matteo Collina and Undici contributors
+ * Modifications Copyright 2026-present cueaz
  * SPDX-License-Identifier: MIT
+ * See dist/undici-LICENSE.txt in the package.
  */
-// Adapted by hostlib from undici-types@8.9.0. See the accompanying upstream license.
 import { TLSSocket, ConnectionOptions } from "../../tls.cjs"
 import { IpcNetConnectOpts, Socket, TcpNetConnectOpts } from "../../net.cjs"
 export default buildConnector

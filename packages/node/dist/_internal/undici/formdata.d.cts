@@ -1,9 +1,11 @@
 /**
  * @license
- * Copyright 2026-present cueaz
+ * Adapted from undici-types@8.9.0
+ * Copyright (c) Matteo Collina and Undici contributors
+ * Modifications Copyright 2026-present cueaz
  * SPDX-License-Identifier: MIT
+ * See dist/undici-LICENSE.txt in the package.
  */
-// Adapted by hostlib from undici-types@8.9.0. See the accompanying upstream license.
 // Based on https://github.com/octet-stream/form-data/blob/2d0f0dc371517444ce1f22cdde13f51995d0953a/lib/FormData.ts (MIT)
 import { File } from "../../buffer.cjs"
 import { SpecIterableIterator } from "./fetch.cjs"

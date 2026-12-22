@@ -31,7 +31,7 @@ import {
   isVariableStatement,
 } from 'typescript/ast/is';
 import type { Program } from 'typescript/sync';
-import { banner } from './license.ts';
+import { attribution } from './license.ts';
 
 const metadata = (path: string) => {
   const { name, version, types } = JSON.parse(readFileSync(path, 'utf8'));
@@ -47,6 +47,22 @@ export const node = metadata(pkg);
 export const undici = metadata(
   createRequire(pkg).resolve('undici-types/package.json'),
 );
+const mitHeader = (input: typeof node, notice: string) => {
+  const text = readFileSync(join(input.root, 'LICENSE'), 'utf8');
+  const copyrights = text
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => /^Copyright\b/i.test(line));
+  if (!copyrights.length || !text.includes('Permission is hereby granted'))
+    throw new Error(`Review the license for ${input.source}`);
+  return attribution(input.source, notice, copyrights, 'MIT');
+};
+
+export const nodeHeader = mitHeader(
+  node,
+  'dist/node-LICENSE.txt and dist/node-docs-LICENSE.txt',
+);
+const undiciHeader = mitHeader(undici, 'dist/undici-LICENSE.txt');
 export const scope = '_internal/scope';
 export const local = (base: string, file: string) =>
   relative(base, file).replaceAll('\\', '/');
@@ -263,14 +279,8 @@ export const renderNode = (
     if (imports.length)
       prelude.push(`import { ${imports.join(', ')} } from "${target}";`);
   }
-  const source = key.startsWith('_internal/undici/')
-    ? undici.source
-    : node.source;
-  return [
-    banner(),
-    `// Adapted by hostlib from ${source}. See the accompanying upstream license.`,
-    ...prelude,
-    ...lines,
-    '',
-  ].join('\n');
+  const header = key.startsWith('_internal/undici/')
+    ? undiciHeader
+    : nodeHeader;
+  return [header, ...prelude, ...lines, ''].join('\n');
 };

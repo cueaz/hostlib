@@ -1,9 +1,11 @@
 /**
  * @license
- * Copyright 2026-present cueaz
+ * Adapted from undici-types@8.9.0
+ * Copyright (c) Matteo Collina and Undici contributors
+ * Modifications Copyright 2026-present cueaz
  * SPDX-License-Identifier: MIT
+ * See dist/undici-LICENSE.txt in the package.
  */
-// Adapted by hostlib from undici-types@8.9.0. See the accompanying upstream license.
 import { AbortSignal, NodeJS } from "../scope.cjs";
 // based on https://github.com/Ethan-Arrowood/undici-fetch/blob/249269714db874351589d2d364a0645d5160ae71/index.d.ts (MIT license)
 // and https://github.com/node-fetch/node-fetch/blob/914ce6be5ec67a8bab63d68510aabf07cb818b6d/index.d.ts (MIT license)

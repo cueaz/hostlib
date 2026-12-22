@@ -4,14 +4,25 @@
  * SPDX-License-Identifier: MIT
  */
 
-// The hostlib copyright covers our contributions. Keep upstream attribution
-// and license texts alongside the adapted declarations in every package.
-export const banner = (license: 'MIT' | 'MIT AND Apache-2.0' = 'MIT') => `/**
+export const banner = () => `/**
  * @license
  * Copyright 2026-present cueaz
- * SPDX-License-Identifier: ${license}
+ * SPDX-License-Identifier: MIT
  */`;
 
-export const attribution = (source: string) =>
-  `${banner('MIT AND Apache-2.0')}
-// Adapted by hostlib from ${source}. See the accompanying upstream license.`;
+export const attribution = (
+  source: string,
+  notice: string,
+  copyrights: string[] = [],
+  license: 'MIT' | 'MIT AND Apache-2.0' = 'MIT AND Apache-2.0',
+) =>
+  [
+    '/**',
+    ' * @license',
+    ` * Adapted from ${source}`,
+    ...copyrights.map((line) => ` * ${line}`),
+    ' * Modifications Copyright 2026-present cueaz',
+    ` * SPDX-License-Identifier: ${license}`,
+    ` * See ${notice} in the package.`,
+    ' */',
+  ].join('\n');

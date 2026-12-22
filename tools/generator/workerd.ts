@@ -232,6 +232,7 @@ export const projectWorkerd = (api: API): Entry[] => {
     'workerd/globals',
     source,
     'ServiceWorkerGlobalScope',
+    'dist/workerd-LICENSE.txt',
     new Set(runtime.bindings),
   );
   writeFileSync(root, globals.text);
@@ -240,8 +241,15 @@ export const projectWorkerd = (api: API): Entry[] => {
     .sort();
   if (!exports.includes('WorkerEntrypoint'))
     throw new Error('Missing WorkerEntrypoint');
+  // The globals file retains the original header. Extracted modules need
+  // the same copyright notices when distributed separately.
+  const moduleHeader = attribution(
+    source,
+    'dist/workerd-LICENSE.txt',
+    raw.match(/^Copyright .+$/gm) ?? [],
+  );
   const text = [
-    attribution(source),
+    moduleHeader,
     `import type { Cloudflare, Rpc, ${namespace} as Workers } from '../globals.js';`,
     ...types,
     ...exports.map(
@@ -262,7 +270,7 @@ export const projectWorkerd = (api: API): Entry[] => {
       path,
       ...(!assets ? { native: id } : {}),
       text: [
-        attribution(source),
+        moduleHeader,
         ...(dependencies.length
           ? [
               `import type { ${dependencies.join(', ')} } from '${assets ? '.' : '..'}/globals.js';`,

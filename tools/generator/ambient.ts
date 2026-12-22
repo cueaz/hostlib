@@ -15,6 +15,7 @@ export const projectAmbient = (
   path: string,
   source: string,
   scope: string,
+  notice: string,
   available?: Set<string>,
 ): Entry => {
   using program = api.createProgram([root], options);
@@ -29,7 +30,7 @@ export const projectAmbient = (
   if (!surface.types.includes(scope)) throw new Error(`Missing ${scope}`);
   // Preserve overloads and documentation. Shadow globalThis so recursive
   // references in self and defaultView cannot reach the consumer's globals.
-  const header = attribution(source);
+  const header = attribution(source, notice);
   // Preserve original line numbers without changing the consumer's lib set.
   const original = file.text.replace(
     /^[ \t]*\/\/\/[ \t]*<reference\s+lib=[^>]+\/>[ \t]*$/gm,
