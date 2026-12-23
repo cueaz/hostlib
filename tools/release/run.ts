@@ -22,7 +22,9 @@ const outstanding = () => {
     all.some((item) => item.bootstrap)
   )
     return all;
-  return all.filter((item) => item.name === `@hostlib/${mode}`);
+  return all.filter(
+    (item) => item.key === 'cli' || item.name === `@hostlib/${mode}`,
+  );
 };
 const waiting = outstanding();
 const changed =

@@ -22,9 +22,15 @@ import { lines, maintenance } from '../tools/generator/node.ts';
 import { verifyWorker } from '../tools/generator/workerd.ts';
 import { verifyNodePackage } from './node-modules.ts';
 
-const directory = (name: string) => `packages/${name}`;
-const packages = hostNames;
-const packageName = (name: string) => `@hostlib/${name}`;
+const directory = (name: string) =>
+  name === 'cli' ? 'apps/cli' : `packages/${name}`;
+const packages = [...hostNames, 'cli'];
+const publishedFiles = (name: string) =>
+  files(`${directory(name)}/dist`).filter(
+    (path) => path !== 'apps/cli/dist/coverage.json',
+  );
+const packageName = (name: string) =>
+  name === 'cli' ? 'hostlib' : `@hostlib/${name}`;
 const files = (dir: string) =>
   readdirSync(dir, { recursive: true, withFileTypes: true })
     .filter((file) => file.isFile())
@@ -32,9 +38,7 @@ const files = (dir: string) =>
     .sort();
 const snapshot = () =>
   new Map(
-    packages
-      .flatMap((name) => files(`${directory(name)}/dist`))
-      .map((file) => [file, readFileSync(file)]),
+    packages.flatMap(publishedFiles).map((file) => [file, readFileSync(file)]),
   );
 const compare = (baseline: Map<string, Buffer>) => {
   const current = snapshot();
@@ -131,18 +135,18 @@ for (const name of packages) {
   deepStrictEqual(pkg.name, packageName(name));
   deepStrictEqual(
     pkg.license,
-    name === 'node' ? 'MIT' : '(MIT AND Apache-2.0)',
+    name === 'node' || name === 'cli' ? 'MIT' : '(MIT AND Apache-2.0)',
   );
   for (const key of ['scripts', 'dependencies', 'devDependencies'])
     ok(!Object.hasOwn(pkg, key), `${name} leaked ${key}`);
   deepStrictEqual(readFileSync(join(dir, 'LICENSE')), readFileSync('LICENSE'));
-  {
+  if (name !== 'cli') {
     const versions = JSON.parse(
       readFileSync(join(dir, 'dist/versions.json'), 'utf8'),
     );
     deepStrictEqual(versions.version, pkg.version);
     const index = JSON.parse(
-      readFileSync(resolve('apps/cli/dist/versions.json'), 'utf8'),
+      readFileSync(join(installed('cli'), 'dist/versions.json'), 'utf8'),
     );
     deepStrictEqual(index[pkg.name], versions);
   }
@@ -150,7 +154,7 @@ for (const name of packages) {
     'LICENSE',
     'README.md',
     'package.json',
-    ...files(`${directory(name)}/dist`).map((file) =>
+    ...publishedFiles(name).map((file) =>
       file.slice(`${directory(name)}/`.length),
     ),
   ];
@@ -170,7 +174,7 @@ for (const [path, bytes] of baseline) {
 }
 
 const manifest = JSON.parse(
-  readFileSync(resolve('apps/cli/dist/manifest.json'), 'utf8'),
+  readFileSync(join(installed('cli'), 'dist/manifest.json'), 'utf8'),
 );
 verifyWorker(join(installed('workerd'), 'dist'), manifest);
 
@@ -229,6 +233,8 @@ node22.process.getBuiltinModule('fs').mkdtempDisposableSync('cache');
 await import('hostlib-node22/_internal/scope');
 `,
 );
+const cli = join(cwd, 'node_modules/.bin/hostlib');
+execFileSync(cli, ['generate', 'web', '--profile', 'service-worker'], { cwd });
 const examples: string[] = [example];
 for (const doc of [
   'README.md',
@@ -274,7 +280,7 @@ for (const profile of ['isolated', 'dom']) {
 
 match(
   execFileSync(
-    resolve('apps/cli/dist/bin.js'),
+    join(cwd, 'node_modules/.bin/hostlib'),
     ['explain', 'node/fs/promises', 'readFile'],
     { cwd, encoding: 'utf8' },
   ),
@@ -303,7 +309,6 @@ execFileSync(
 );
 
 // The CLI's basic commands must run without the optional codegen peers.
-const cli = resolve('apps/cli/dist/bin.js');
 const run = (...args: string[]) =>
   execFileSync(cli, args, {
     cwd,
@@ -311,6 +316,19 @@ const run = (...args: string[]) =>
     stdio: 'pipe',
     maxBuffer: 32 * 1024 * 1024,
   });
+match(run('--help'), /hostlib generate/);
+deepStrictEqual(JSON.parse(run('find', '__missing__', '--json')), []);
+ok(
+  JSON.parse(run('find', 'FileHandle', '--json')).some(
+    (item: { specifier: string }) =>
+      item.specifier === '@hostlib/node/fs/promises',
+  ),
+);
+ok(
+  JSON.parse(
+    run('diff', 'web/globals/window', 'web/globals/worker', '--json'),
+  ).removed.includes('document'),
+);
 const config = join(cwd, 'hostlib.json');
 writeFileSync(config, JSON.stringify({ host: 'node', version: 22 }));
 run('generate');
@@ -321,9 +339,53 @@ run('check', 'node', '--version', '24');
 throws(() => run('generate', 'node', '--version', '23'), /Unsupported Node/);
 for (const op of ['generate', 'check'])
   run(op, 'web', '--profile', 'service-worker');
+const linked = join(cwd, 'linked.mts');
+writeFileSync(
+  linked,
+  `import { globals as node } from './hostlib/node/globals.mjs';
+import { globals as worker } from './hostlib/web/globals.mjs';
+node.process.version;
+worker.clients.claim();
+// @ts-expect-error Service workers do not have a document.
+worker.document;`,
+);
+execFileSync(
+  'tsc',
+  [
+    '--ignoreConfig',
+    '--strict',
+    '--module',
+    'nodenext',
+    '--target',
+    'es2025',
+    '--lib',
+    'es2025,esnext.disposable',
+    '--verbatimModuleSyntax',
+    '--outDir',
+    'compiled',
+    linked,
+  ],
+  { cwd, stdio: 'inherit' },
+);
+for (const host of ['node', 'web']) {
+  const path = join(cwd, 'compiled', 'hostlib', host, 'globals.mjs');
+  ok(!readFileSync(path, 'utf8').includes('import '));
+}
+for (const op of ['generate', 'check']) {
+  run(op, 'node', '--version', '24', '--snapshot', '--out', 'snapshots/node');
+  run(
+    op,
+    'web',
+    '--profile',
+    'service-worker',
+    '--snapshot',
+    '--out',
+    'snapshots/web',
+  );
+}
 for (const host of ['node', 'web'])
   symlinkSync(
-    join(cwd, 'hostlib', host),
+    join(cwd, 'snapshots', host),
     join(cwd, 'node_modules', `local-${host}-api`),
     'dir',
   );
@@ -331,7 +393,7 @@ for (const [host, files] of [
   ['web', ['dom']],
   ['node', ['node', 'node-docs', 'undici']],
 ] as const) {
-  const base = join(cwd, 'hostlib', host);
+  const base = join(cwd, 'snapshots', host);
   deepStrictEqual(readFileSync(join(base, 'LICENSE')), readFileSync('LICENSE'));
   for (const file of files) {
     const path = `dist/LICENSES/${file}.txt`;
@@ -394,14 +456,11 @@ writeFileSync(edit, 'keep');
 for (const op of ['generate', 'check'])
   throws(() => run(op, 'web'), /Modified output/);
 deepStrictEqual(readFileSync(edit, 'utf8'), 'keep');
-const report = join(cwd, 'coverage.json');
-writeFileSync(report, run('coverage'));
-deepStrictEqual(JSON.parse(run('compare', report)), {
-  added: [],
-  removed: [],
-  changed: [],
-  exclusions: [],
-});
+throws(() => run('coverage'), /Invalid command/);
+throws(
+  () => run('generate', 'workerd', '--date', '2025-05-01'),
+  /optional profile peers/,
+);
 for (const peer of ['typescript', 'workerd'])
   symlinkSync(
     resolve('node_modules', peer),
@@ -415,7 +474,7 @@ for (const [folder, args] of [
   if (folder === 'dated')
     for (const op of ['generate', 'check'])
       run(op, 'workerd', ...args, '--out', folder);
-  else run('workerd', ...args, '--out', folder);
+  else run('generate', 'workerd', ...args, '--out', folder);
   const base = join(cwd, folder);
   deepStrictEqual(
     JSON.parse(readFileSync(join(base, 'package.json'), 'utf8')).license,

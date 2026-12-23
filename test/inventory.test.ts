@@ -108,7 +108,7 @@ it('compares overload signatures, additions, removals and exclusions while ignor
   before.profiles['workerd/globals']['global:onmessage'].status = 'emitted';
   writeFileSync(file, JSON.stringify(before));
   const result = JSON.parse(
-    execFileSync(process.execPath, ['apps/cli/dist/bin.js', 'compare', file], {
+    execFileSync(process.execPath, ['tools/release/compare.ts', file], {
       encoding: 'utf8',
     }),
   );

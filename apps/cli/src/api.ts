@@ -6,28 +6,29 @@
 
 import { readFileSync } from 'node:fs';
 import type { Surface } from '../../../tools/generator/graph.ts';
-import type {
-  Inventory,
-  RecordItem,
-} from '../../../tools/generator/inventory.ts';
 import { generate } from './generate.ts';
 
 const read = (path: string) =>
   readFileSync(new URL(path, import.meta.url), 'utf8');
 const loadManifest = (): Record<string, Surface> =>
   JSON.parse(read('./manifest.json'));
-const usage = `hostlib --version
-hostlib generate|check [node [--version <major>] | web [--profile <name>] | workerd [--config <file>] [--env <name>] [--date <date>] [--flag <name>]...] [--out <directory>]
-hostlib versions
-hostlib coverage
-hostlib compare <before.json> [after.json]
-hostlib workerd (--date <yyyy-mm-dd> [--flag <name>]... | --experimental) --out <directory>
-hostlib list
-hostlib find <name>
-hostlib explain <profile> <name>
-hostlib diff <left> <right>
+const usage = `hostlib — inspect and pin TypeScript host APIs
 
-Compare declared global names only. Shared names do not imply compatibility.`;
+  hostlib list [--json]
+  hostlib find <name> [--json]
+  hostlib explain <profile> <name>
+  hostlib diff <left> <right> [--json]
+  hostlib versions
+  hostlib generate [target] [--out <directory>]
+  hostlib check [target] [--out <directory>]
+
+Targets
+  node [--version <major>] [--snapshot]
+  web [--profile <name>] [--snapshot]
+  workerd [--config <file> --env <name> | --date <date> | --experimental] [--flag <name>]...
+
+Omit the target to use hostlib.json. Use --snapshot for a standalone copy.
+Diff compares global names only. Run hostlib --version for the CLI version.`;
 
 const explain = (
   manifest: Record<string, Surface>,
@@ -89,67 +90,6 @@ const explain = (
     .join('\n');
 };
 
-const readSnapshot = (file: string | URL) => {
-  const data: { schema: number; profiles: Record<string, Inventory> } =
-    JSON.parse(readFileSync(file, 'utf8'));
-  if (
-    data.schema !== 1 ||
-    !data.profiles ||
-    Array.isArray(data.profiles) ||
-    typeof data.profiles !== 'object'
-  )
-    throw new Error('Unsupported coverage snapshot');
-  const records = new Map<string, RecordItem>();
-  for (const [path, items] of Object.entries(data.profiles)) {
-    for (const [key, item] of Object.entries(items)) {
-      if (
-        !['emitted', 'aliased', 'transformed', 'excluded'].includes(
-          item.status,
-        ) ||
-        !/^[a-f0-9]{64}$/.test(item.signature)
-      )
-        throw new Error(`Invalid coverage record ${key}`);
-      records.set(`${path}#${key}`, item);
-    }
-  }
-  if (!records.size) throw new Error('Empty snapshot');
-  return records;
-};
-const snapshot = new URL('./coverage.json', import.meta.url);
-const compare = (
-  before: Map<string, RecordItem>,
-  after: Map<string, RecordItem>,
-) => {
-  const changes: {
-    added: string[];
-    removed: string[];
-    changed: string[];
-    exclusions: {
-      key: string;
-      from: string | undefined;
-      to: string | undefined;
-    }[];
-  } = { added: [], removed: [], changed: [], exclusions: [] };
-  for (const key of [...new Set([...before.keys(), ...after.keys()])].sort()) {
-    const a = before.get(key);
-    const b = after.get(key);
-    if (
-      a?.status === b?.status &&
-      a?.signature === b?.signature &&
-      a?.reason === b?.reason
-    )
-      continue;
-    if (a?.status === 'excluded' || b?.status === 'excluded') {
-      changes.exclusions.push({ key, from: a?.reason, to: b?.reason });
-      if (!a || !b || a.status === b.status) continue;
-    }
-    if (!a || a.status === 'excluded') changes.added.push(key);
-    else if (!b || b.status === 'excluded') changes.removed.push(key);
-    else changes.changed.push(key);
-  }
-  return changes;
-};
-
 const workerProfile = async (args: string[]) => {
   for (const name of ['typescript', 'workerd']) {
     try {
@@ -169,26 +109,25 @@ const workerProfile = async (args: string[]) => {
 };
 
 export const runCli = async ([command, ...args]: string[]): Promise<string> => {
-  const [left = '', right = ''] = args;
-  if (!command || command === '--help') return usage;
-  if (command === '--version' && !args.length)
+  if (!command || command === '--help' || command === '-h') return usage;
+  if ((command === '--version' || command === '-v') && !args.length)
     return JSON.parse(read('../package.json')).version;
   if (command === 'versions' && !args.length)
     return read('./versions.json').trimEnd();
-  if (command === 'coverage' && !args.length)
-    return readFileSync(snapshot, 'utf8').trimEnd();
-  if (command === 'compare' && (args.length === 1 || args.length === 2))
-    return JSON.stringify(
-      compare(readSnapshot(left), readSnapshot(args[1] ?? snapshot)),
-      null,
-      2,
-    );
   if (command === 'generate' || command === 'check')
     return generate(command === 'check', args, workerProfile);
-  if (command === 'workerd') return workerProfile(args);
+
+  const json =
+    ['find', 'list', 'diff'].includes(command) && args.at(-1) === '--json';
+  if (json) args.pop();
+  const [left = '', right = ''] = args;
   const manifest = loadManifest();
   const entries = Object.entries(manifest);
   if (command === 'list' && !args.length) {
+    if (json)
+      return JSON.stringify(
+        entries.map(([profile, api]) => ({ profile, source: api.source })),
+      );
     return entries.map(([path, api]) => `${path}  ${api.source}`).join('\n');
   }
   if (command === 'find' && args.length === 1) {
@@ -197,21 +136,25 @@ export const runCli = async ([command, ...args]: string[]): Promise<string> => {
       if (api.globals?.includes(left)) matches.push(`globals.${left}`);
       if (api.exports?.includes(left)) matches.push(`export ${left}`);
       if (api.types.includes(left)) matches.push(`type ${left}`);
-      const specifier = path.replace(
-        /^node\/v(\d+)\/(.+)$/,
-        'node/$2 (@hostlib/node@$1)',
-      );
-      return matches.length
-        ? [`@hostlib/${specifier}  ${matches.join(', ')}`]
-        : [];
+      if (!matches.length) return [];
+      const version = /^node\/v(\d+)\//.exec(path)?.[1];
+      const specifier = `@hostlib/${path.replace(/^node\/v\d+\//, 'node/')}`;
+      return [{ profile: path, specifier, version, matches }];
     });
-    return results.join('\n') || `No declaration for ${left}`;
+    if (json) return JSON.stringify(results);
+    return (
+      results
+        .map(
+          ({ specifier, version, matches }) =>
+            `${specifier}${version ? ` (@hostlib/node@${version})` : ''}  ${matches.join(', ')}`,
+        )
+        .join('\n') || `No declaration for ${left}`
+    );
   }
   if (command === 'explain' && args.length === 2) {
     const explanation = explain(manifest, left, right);
     if (explanation) return explanation;
-    process.exitCode = 1;
-    return `Unknown declaration: ${left}#${right}`;
+    throw new Error(`Unknown declaration: ${left}#${right}`);
   }
   if (command === 'diff' && args.length === 2) {
     const a = manifest[left]?.globals;
@@ -219,6 +162,13 @@ export const runCli = async ([command, ...args]: string[]): Promise<string> => {
     if (a && b) {
       const removed = new Set(a).difference(new Set(b));
       const added = new Set(b).difference(new Set(a));
+      if (json)
+        return JSON.stringify({
+          left,
+          right,
+          removed: [...removed],
+          added: [...added],
+        });
       return [
         `- ${left} only (${removed.size})`,
         ...removed.values().map((name) => `- ${name}`),
@@ -227,6 +177,9 @@ export const runCli = async ([command, ...args]: string[]): Promise<string> => {
       ].join('\n');
     }
   }
-  process.exitCode = 1;
-  return usage;
+  if (command === 'diff' && args.length === 2)
+    throw new Error('Expected two global profiles. Run hostlib list.');
+  throw new Error(
+    `Invalid command or arguments: ${command}. Run hostlib --help.`,
+  );
 };

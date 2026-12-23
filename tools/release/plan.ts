@@ -16,6 +16,7 @@ export const packages = () => {
   const lines = read(nodeVersions);
   return new Map(
     Object.entries({
+      cli: 'apps/cli',
       web: 'packages/web',
       workerd: 'packages/workerd',
       node: 'packages/node',
@@ -96,7 +97,8 @@ export const synchronize = async (host: string) => {
   );
   const old = packages();
   for (const [key, path] of old)
-    cpSync(`${path}/dist`, join(tmp.path, key, 'dist'), { recursive: true });
+    if (key !== 'cli')
+      cpSync(`${path}/dist`, join(tmp.path, key, 'dist'), { recursive: true });
   if (!(await update(host))) return false;
   pnpm('install', '--ignore-scripts', '--no-frozen-lockfile');
   pnpm('build');
@@ -107,7 +109,7 @@ export const synchronize = async (host: string) => {
   const lines = read(nodeVersions);
   const planned: string[] = [];
   for (const [key, dir] of packages()) {
-    if (key === 'node' && moved) continue;
+    if (key === 'cli' || (key === 'node' && moved)) continue;
     const baseline =
       moved && key === `node${primary.split('.')[0]}` ? 'node' : key;
     const previous = join(tmp.path, baseline);
@@ -148,6 +150,9 @@ export const synchronize = async (host: string) => {
   if (!planned.length && !moved)
     throw new Error('Catalog changed without updated inputs');
   write(nodeVersions, lines);
+  const cli = read('apps/cli/package.json');
+  cli.version = bump(cli.version, report.added || moved);
+  write('apps/cli/package.json', cli);
   pnpm('build');
   return true;
 };

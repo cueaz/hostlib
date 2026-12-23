@@ -184,6 +184,7 @@ jobs:
           [[ "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" == "$SHA" ]]
           [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
           case "$KEY" in
+            cli) [[ "$NAME" == hostlib && "$DIST_TAG" == latest ]] ;;
             web|workerd|node) [[ "$NAME" == "@hostlib/$KEY" && "$DIST_TAG" == latest ]] ;;
             *) [[ "$KEY" == "node${VERSION%%.*}" && "$DIST_TAG" == "node-${VERSION%%.*}" && "$NAME" == @hostlib/node ]] ;;
           esac
@@ -191,7 +192,7 @@ jobs:
           tar -xOf "$archive" package/package.json |
             jq -e '.name == env.NAME and .version == env.VERSION and (has("scripts") | not) and
               .publishConfig == {"access":"public"} and (.private != true) and
-              .repository.directory == (if (env.KEY|startswith("node")) then "packages/node" else "packages/" + env.KEY end) and
+              .repository.directory == (if env.KEY=="cli" then "apps/cli" elif (env.KEY|startswith("node")) then "packages/node" else "packages/" + env.KEY end) and
               .repository.url == ("git+https://github.com/" + env.GITHUB_REPOSITORY + ".git")'
           integrity="sha512-$(openssl dgst -sha512 -binary "$archive" | openssl base64 -A)"
           base="https://registry.npmjs.org/$NAME"
@@ -223,6 +224,6 @@ jobs:
         run: |
           set -euo pipefail
           while read -r tag; do
-            [[ "$tag" =~ ^(node|web|workerd)-v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+            [[ "$tag" =~ ^(hostlib|node|web|workerd)-v[0-9]+\.[0-9]+\.[0-9]+$ ]]
             gh api --method POST "repos/$GITHUB_REPOSITORY/releases" -f tag_name="$tag" -f target_commitish="$SHA" -f name="$tag" -F generate_release_notes=true
           done < <(jq -r '.[].tag' <<< "$PLAN")

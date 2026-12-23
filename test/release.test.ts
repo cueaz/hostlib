@@ -85,7 +85,7 @@ it('preserves the existing major and updates maintained majors independently', (
 });
 it('resumes incomplete batches without retagging maintenance releases as latest', () => {
   const first = pending(new Set());
-  expect(first.filter((p) => p.bootstrap)).toHaveLength(3);
+  expect(first.filter((p) => p.bootstrap)).toHaveLength(4);
   expect(first.find((p) => p.key === 'node22')?.distTag).toBe('node-22');
   const tags = new Set(first.map((p) => p.tag));
   expect(pending(tags)).toEqual([]);

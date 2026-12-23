@@ -32,7 +32,7 @@ jobs:
         run: |
           if git cat-file -e "$BASE:apps/cli/dist/coverage.json"; then
             git show "$BASE:apps/cli/dist/coverage.json" > "$RUNNER_TEMP/base.json"
-            node apps/cli/dist/bin.js compare "$RUNNER_TEMP/base.json" > "$RUNNER_TEMP/api.json"
+            node tools/release/compare.ts "$RUNNER_TEMP/base.json" > "$RUNNER_TEMP/api.json"
             cat "$RUNNER_TEMP/api.json"
             jq -r 'to_entries[] | "\(.key) → \(.value | length)  "' "$RUNNER_TEMP/api.json" >> "$GITHUB_STEP_SUMMARY"
           fi

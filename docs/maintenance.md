@@ -104,7 +104,7 @@ with `node tools/matrix.ts web`, `node tools/matrix.ts node` or
 
 ## Reviewing coverage
 
-Read `apps/cli/dist/coverage.json` or run `pnpm hostlib coverage`.
+Read `apps/cli/dist/coverage.json`.
 Every indexed record is emitted, aliased, transformed or explicitly excluded.
 Unrecognized structures stop generation. Source lines identify overloads and
 merged declarations. Review changes in `tools/contracts/exclusions.json`
@@ -139,7 +139,7 @@ signatures and unclassified changes stop the run. Web additions increment the
 minor and compatible refreshes increment the patch. Node follows the major
 and minor of `@types/node`. Workerd follows the Workers Types major and
 release date. Each new upstream line starts at patch zero. Hostlib owns
-subsequent patches. The internal CLI is private and never published.
+subsequent patches. The public CLI tracks changes to its bundled index. Internal release comparisons run from `tools/release/compare.ts`.
 
 The Node resolver checks the official release schedule in UTC. A retired
 line retains its last inputs and package. Both CI and publication derive

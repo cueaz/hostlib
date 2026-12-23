@@ -65,6 +65,7 @@ uses `@hostlib/web` alone.
 | [@hostlib/web](packages/web/README.md) | Type browser pages, workers, and audio worklets | `npm install @hostlib/web` |
 | [@hostlib/node](packages/node/README.md) | Use Node.js built-ins and globals in server modules | `npm install @hostlib/node@24` |
 | [@hostlib/workerd](packages/workerd/README.md) | Write Cloudflare Workers with typed bindings | `npm install @hostlib/workerd` |
+| [hostlib](apps/cli/README.md) | Find APIs and generate project-specific entry points | `npm install -D hostlib` |
 
 The libraries ship as ESM with TypeScript declarations.
 Use `@hostlib/node@22`, `@hostlib/node@24` or `@hostlib/node@26` and
@@ -157,6 +158,16 @@ export default {
 Configure the `GREETING` binding in your deployment. See
 [Cloudflare Workers](packages/workerd/README.md) for class-based handlers,
 [web profiles](packages/web/README.md) for worker selection, and the [Node.js guide](packages/node/README.md) for server code.
+
+## Find an API
+
+```sh
+npx hostlib find FileHandle
+npx hostlib diff web/globals/window web/globals/service-worker
+```
+
+The [CLI](apps/cli/README.md) can also generate a typed entry point for
+each environment and check it in CI. Direct imports work without the CLI.
 
 ## License
 

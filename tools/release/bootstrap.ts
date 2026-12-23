@@ -17,12 +17,12 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { read, write } from './upstream.ts';
 
-// Prepare the three first-publish candidates from already tested archives.
+// Prepare the four first-publish candidates from already tested archives.
 // No lifecycle hooks or new dependencies are introduced by this step.
 const source = resolve(process.argv[2] ?? 'dist/artifacts');
 const dest = join(source, 'bootstrap');
 mkdirSync(dest, { recursive: true });
-for (const key of ['node', 'web', 'workerd']) {
+for (const key of ['node', 'web', 'workerd', 'cli']) {
   using tmp = mkdtempDisposableSync(join(tmpdir(), 'hostlib-bootstrap-'));
   const unpack = (archive: string, dir: string) => {
     mkdirSync(dir);
@@ -32,11 +32,11 @@ for (const key of ['node', 'web', 'workerd']) {
   unpack(join(source, `${key}.tgz`), cwd);
   const file = join(cwd, 'package.json');
   const pkg = read(file);
-  deepStrictEqual(pkg.name, `@hostlib/${key}`);
+  deepStrictEqual(pkg.name, key === 'cli' ? 'hostlib' : `@hostlib/${key}`);
   deepStrictEqual(pkg.scripts, undefined);
   pkg.version += '-rc.0';
   write(file, pkg);
-  {
+  if (key !== 'cli') {
     const metadata = join(cwd, 'dist/versions.json');
     write(metadata, { ...read(metadata), version: pkg.version });
   }
