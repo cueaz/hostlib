@@ -12,4 +12,5 @@ export type Globals = Omit<typeof Scope, keyof CommonJS | "global" | "default"> 
   readonly globalThis: Globals;
   readonly global: Globals;
 };
+export type GlobalThis = Globals & typeof globalThis;
 export declare const globals: Globals;

@@ -225,6 +225,8 @@ export const projectWorkerd = (api, profile) => {
     const root = join(dir.path, 'globals.d.ts');
     writeFileSync(root, isolated);
     const globals = projectAmbient(api, root, 'workerd/globals', source, 'ServiceWorkerGlobalScope', notice, new Set(runtime.bindings));
+    for (const [file, text] of globals.support ?? [])
+        writeFileSync(join(dir.path, file), text);
     writeFileSync(root, globals.text);
     const exports = [...native]
         .filter((name) => runtime.workers.includes(name))

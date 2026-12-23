@@ -6,13 +6,16 @@
 
 import { Buffer } from '@hostlib/node/buffer';
 import { readFile } from '@hostlib/node/fs/promises';
+import type { GlobalThis as NodeEnvironment } from '@hostlib/node/globals';
 import { globals as node } from '@hostlib/node/globals';
+import type { GlobalThis as WindowEnvironment } from '@hostlib/web/globals/window';
 import {
   type Request as PageRequest,
   globals as page,
   type RequestInit,
 } from '@hostlib/web/globals/window';
 import { globals as worker } from '@hostlib/web/globals/worker';
+import type { GlobalThis as WorkerEnvironment } from '@hostlib/workerd/globals';
 
 const options: RequestInit = { method: 'GET' };
 const request: PageRequest = new page.Request('/', options);
@@ -177,3 +180,14 @@ new NonRetryableError('invalid input');
 await import('assets:example');
 // @ts-expect-error Native Cloudflare module declarations stay private.
 await import('cloudflare:sockets');
+
+const browser = globalThis as WindowEnvironment;
+browser.Promise.resolve(browser.document.title);
+const edge = globalThis as WorkerEnvironment;
+edge.JSON.stringify(edge.fetch);
+const server = globalThis as NodeEnvironment;
+server.Array.isArray(server.process.argv);
+// @ts-expect-error Worker profiles must not introduce Window APIs.
+edge.document;
+// @ts-expect-error Browser profiles must not introduce Node APIs.
+browser.process;

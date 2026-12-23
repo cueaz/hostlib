@@ -7,7 +7,7 @@
 import type { API } from 'typescript/sync';
 import { analyze, type Entry } from './graph.ts';
 import { auditGlobals } from './inventory.ts';
-import { attribution } from './notices.ts';
+import { attribution, banner } from './notices.ts';
 import { options, validate } from './program.ts';
 
 export const projectAmbient = (
@@ -45,18 +45,25 @@ ${surface.globals!.map((name) => `  readonly ${name}: typeof ${name};`).join('\n
 }
 type Globals = Pick<${scope}, keyof ${scope} & keyof HostBindings>
   & Omit<HostBindings, keyof ${scope}>;
+type GlobalThis = Globals & import('./environment.js').Environment;
 declare const globalThis: Globals;
 declare const globals: Globals;
 export { globals };
-export type { Globals, ${surface.types.join(', ')} };
+export type { GlobalThis, Globals, ${surface.types.join(', ')} };
 `;
-  surface.types.unshift('Globals');
+  surface.types.unshift('GlobalThis', 'Globals');
   surface.exports.push('globals');
   const entry: Entry = {
     path,
     original,
     text,
     surface,
+    support: new Map([
+      [
+        'environment.d.ts',
+        `${banner()}\nexport type Environment = typeof globalThis;\n`,
+      ],
+    ]),
     projection: {
       statements: file.statements.length,
       headerLines: header.split('\n').length,

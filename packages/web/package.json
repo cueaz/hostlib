@@ -16,28 +16,29 @@
   "exports": {
     "./globals/window": {
       "types": "./dist/window.d.ts",
-      "default": "./dist/globals.js"
+      "default": "./dist/window.js"
     },
     "./globals/worker": {
       "types": "./dist/worker.d.ts",
-      "default": "./dist/globals.js"
+      "default": "./dist/worker.js"
     },
     "./globals/dedicated-worker": {
       "types": "./dist/dedicated-worker.d.ts",
-      "default": "./dist/globals.js"
+      "default": "./dist/dedicated-worker.js"
     },
     "./globals/shared-worker": {
       "types": "./dist/shared-worker.d.ts",
-      "default": "./dist/globals.js"
+      "default": "./dist/shared-worker.js"
     },
     "./globals/service-worker": {
       "types": "./dist/service-worker.d.ts",
-      "default": "./dist/globals.js"
+      "default": "./dist/service-worker.js"
     },
     "./globals/audio-worklet": {
       "types": "./dist/audio-worklet.d.ts",
-      "default": "./dist/globals.js"
+      "default": "./dist/audio-worklet.js"
     },
+    "./globals/environment": null,
     "./globals/*": {
       "types": "./dist/*.d.ts",
       "default": "./dist/*.js"
@@ -48,5 +49,6 @@
   ],
   "scripts": {
     "prepack": "node ../../tools/generator/index.ts web"
-  }
+  },
+  "sideEffects": false
 }

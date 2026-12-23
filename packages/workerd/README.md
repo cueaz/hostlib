@@ -81,28 +81,25 @@ For Pages assets, import the `AssetModule` type from `@hostlib/workerd/assets`
 to describe a module supplied by your bundler. Your project controls asset
 resolution. This package does not register a global `assets:*` wildcard.
 
-## Target a different compatibility date
-
-Install the optional CLI and its code generation peers to produce a local
-profile for your deployment.
-
-```sh
-npm view hostlib peerDependencies
-npm install -D hostlib typescript workerd
-npx hostlib workerd --date 2025-05-01 --flag nodejs_compat --out ./worker-api
-```
-
-Import `globals` and `ExportedHandler` from `./worker-api/globals.js` in a
-module next to that directory. You can compare the profile's `coverage.json`
-with another profile using `npx hostlib compare old.json new.json`.
-Deployment bindings remain specific to your application.
-
 ## Versions
 
-The package uses semantic versions. Its default date and flags are pinned
-within a major. An update to the runtime alone cannot advance your profile.
-Pin the CLI and its peers in the project lockfile for reproducible profiles. See `dist/versions.json` in the
-installed package for the exact inputs used to generate its declarations.
+The major and date follow Workers Types. The last number counts hostlib
+revisions for that release date. The date identifies the upstream snapshot.
+The default compatibility date and flags are pinned separately in
+`dist/versions.json`. Use Wrangler's `types` command for deployment-specific
+bindings and compatibility settings.
+
+## Avoid a runtime import
+
+```ts
+import type { GlobalThis } from '@hostlib/workerd/globals';
+
+const host = globalThis as GlobalThis;
+void host.fetch;
+```
+
+This assertion assumes the selected runtime. It preserves existing ambient
+types. Use `Globals` for the host API alone. Neither type checks runtime support.
 
 ## License
 

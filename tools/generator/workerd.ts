@@ -323,6 +323,8 @@ export const projectWorkerd = (api: API, profile?: Profile): Entry[] => {
     notice,
     new Set(runtime.bindings),
   );
+  for (const [file, text] of globals.support ?? [])
+    writeFileSync(join(dir.path, file), text);
   writeFileSync(root, globals.text);
   const exports = [...native]
     .filter((name) => runtime.workers.includes(name))

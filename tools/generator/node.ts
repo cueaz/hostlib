@@ -155,9 +155,10 @@ export type Globals = Omit<typeof Scope, keyof CommonJS | "global" | "default"> 
   readonly globalThis: Globals;
   readonly global: Globals;
 };
+export type GlobalThis = Globals & typeof globalThis;
 export declare const globals: Globals;
 `;
-  globals.types.push('CommonJS', 'Globals');
+  globals.types.push('CommonJS', 'GlobalThis', 'Globals');
   globals.types.sort();
   entries.push({
     path: 'node/globals',

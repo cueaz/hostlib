@@ -85,7 +85,13 @@ const collect = (input: Input, surface: Surface, roots: Root[]) => {
   const add = (node: Node, name: Identifier, key = name.text) => {
     if (
       ambient &&
-      ['Globals', 'HostBindings', 'globals', 'globalThis'].includes(name.text)
+      [
+        'Globals',
+        'GlobalThis',
+        'HostBindings',
+        'globals',
+        'globalThis',
+      ].includes(name.text)
     )
       throw new Error(`Reserved name: ${name.text}`);
     const id = `${path}#${key}`;

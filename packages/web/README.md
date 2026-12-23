@@ -82,6 +82,18 @@ release. A new browser release does not change installed declarations.
 Commit your lockfile to share the same snapshot across development and CI. See `dist/versions.json` in the
 installed package for the exact inputs used to generate its declarations.
 
+## Avoid a runtime import
+
+```ts
+import type { GlobalThis } from '@hostlib/web/globals/window';
+
+const host = globalThis as GlobalThis;
+void host.document.title;
+```
+
+This assertion assumes the selected runtime. It preserves existing ambient
+types. Use `Globals` for the host API alone. Neither type checks runtime support.
+
 ## License
 
 The JavaScript runtime uses MIT. The TypeScript declarations are adapted

@@ -118,8 +118,20 @@ when their runtime objects are identical.
 
 ## Versions
 
-The package major tracks Node.js. Minor and patch releases are independent. See `dist/versions.json` in the
+Major and minor follow `@types/node`. The patch counts hostlib revisions. See `dist/versions.json` in the
 installed package for the exact inputs used to generate its declarations.
+
+## Avoid a runtime import
+
+```ts
+import type { GlobalThis } from '@hostlib/node/globals';
+
+const host = globalThis as GlobalThis;
+void host.process.version;
+```
+
+This assertion assumes the selected runtime. It preserves existing ambient
+types. Use `Globals` for the host API alone. Neither type checks runtime support.
 
 ## License
 

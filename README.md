@@ -65,13 +65,8 @@ uses `@hostlib/web` alone.
 | [@hostlib/web](packages/web/README.md) | Type browser pages, workers, and audio worklets | `npm install @hostlib/web` |
 | [@hostlib/node](packages/node/README.md) | Use Node.js built-ins and globals in server modules | `npm install @hostlib/node@24` |
 | [@hostlib/workerd](packages/workerd/README.md) | Write Cloudflare Workers with typed bindings | `npm install @hostlib/workerd` |
-| [hostlib](apps/cli/README.md) | Find APIs and compare environments from the terminal | `npm install -D hostlib` |
 
-The libraries ship as ESM with TypeScript declarations. The optional
-`hostlib` CLI can also compare release snapshots and generate a local
-Worker profile for a specific compatibility date and set of flags.
-Use `hostlib generate` to save a local API snapshot and `hostlib check` to
-verify it in CI. Match the Node.js package major to your deployment.
+The libraries ship as ESM with TypeScript declarations.
 Use `@hostlib/node@22`, `@hostlib/node@24` or `@hostlib/node@26` and
 keep imports like `@hostlib/node/fs` identical across projects.
 
@@ -161,11 +156,10 @@ export default {
 
 Configure the `GREETING` binding in your deployment. See
 [Cloudflare Workers](packages/workerd/README.md) for class-based handlers,
-[web profiles](packages/web/README.md) for worker selection, and the
-[CLI](apps/cli/README.md) to find which environments declare an API.
+[web profiles](packages/web/README.md) for worker selection, and the [Node.js guide](packages/node/README.md) for server code.
 
 ## License
 
-The CLI, generator and runtime modules use [MIT](LICENSE). Node.js declarations
+The generator and runtime modules use [MIT](LICENSE). Node.js declarations
 retain MIT. Web and workerd declarations retain Apache-2.0. Each package
 includes the license texts for the files it distributes.

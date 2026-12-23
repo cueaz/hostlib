@@ -13,13 +13,24 @@ const tags = new Set(
   execFileSync('git', ['tag', '--list'], { encoding: 'utf8' }).split('\n'),
 );
 const mode = process.argv[2] ?? 'retry';
-const waiting = pending(tags);
+// Bootstrap together, then retry only the current host on scheduled runs.
+const outstanding = () => {
+  const all = pending(tags);
+  if (
+    mode === 'verify' ||
+    mode === 'retry' ||
+    all.some((item) => item.bootstrap)
+  )
+    return all;
+  return all.filter((item) => item.name === `@hostlib/${mode}`);
+};
+const waiting = outstanding();
 const changed =
   mode !== 'verify' &&
   mode !== 'retry' &&
   !waiting.length &&
   (await synchronize(mode));
-const plan = changed ? pending(tags) : waiting;
+const plan = changed ? outstanding() : waiting;
 const lines = [
   ...Object.keys(read(nodeVersions)),
   read('packages/node/package.json').version.split('.')[0],

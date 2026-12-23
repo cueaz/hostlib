@@ -103,6 +103,10 @@ const snapshot = (
     if (!output) throw new Error(`Unknown web profile: ${profile}`);
     mkdirSync(join(dist, 'LICENSES'), { recursive: true });
     copyFileSync(join(root, '..', output.types), join(dist, 'globals.d.ts'));
+    copyFileSync(
+      join(root, 'environment.d.ts'),
+      join(dist, 'environment.d.ts'),
+    );
     copyFileSync(runtime, join(dist, 'globals.js'));
     copyFileSync(
       join(root, 'LICENSES/dom.txt'),

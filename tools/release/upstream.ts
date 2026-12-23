@@ -75,7 +75,30 @@ export const catalogRow = (content: readonly string[], name: string) => {
     throw new Error(`Expected one catalog entry for ${name}`);
   return matches[0]!;
 };
-export const update = async (host: string, lookup = releases) => {
+type Schedule = Record<string, { start: string; end: string }>;
+export const supported = (schedule: Schedule, major: string, day: string) => {
+  const line = schedule[`v${major}`];
+  if (
+    !line ||
+    ![line.start, line.end].every((date) => /^\d{4}-\d{2}-\d{2}$/.test(date)) ||
+    line.start >= line.end
+  )
+    throw new Error(`Missing or invalid Node schedule for ${major}`);
+  return line.start <= day && day <= line.end;
+};
+const nodeSchedule = async () => {
+  const response = await fetch(
+    'https://raw.githubusercontent.com/nodejs/Release/main/schedule.json',
+    { signal: AbortSignal.timeout(30000) },
+  );
+  if (!response.ok) throw new Error(`Node schedule HTTP ${response.status}`);
+  return (await response.json()) as Schedule;
+};
+export const update = async (
+  host: string,
+  lookup = releases,
+  schedule = nodeSchedule,
+) => {
   const original = readFileSync(catalog, 'utf8');
   const content = original.split('\n');
   const row = (key: string) => catalogRow(content, key);
@@ -115,7 +138,13 @@ export const update = async (host: string, lookup = releases) => {
     );
     for (const [name, version] of Object.entries(values)) pin(name, version);
   } else if (host === 'node') {
-    const versions = await lookup('@types/node');
+    const calendar = await schedule();
+    const day = new Date().toISOString().slice(0, 10);
+    const versions = (await lookup('@types/node')).filter((v) => {
+      const line = v.split('.')[0]!;
+      return Number(line) >= 22 && supported(calendar, line, day);
+    });
+    if (!versions.length) throw new Error('No supported Node release');
     const primary = read('packages/node/package.json');
     const major = Number(primary.version.split('.')[0]);
     const older = read(nodeVersions);
@@ -136,7 +165,7 @@ export const update = async (host: string, lookup = releases) => {
         0,
         `  node${major}: npm:@types/node@${previous}`,
       );
-      primary.version = `${next}.0.0`;
+      primary.version = `${versions[0]!.split('.').slice(0, 2).join('.')}.0`;
       write('packages/node/package.json', primary);
     }
     pin('@types/node', versions[0]!);

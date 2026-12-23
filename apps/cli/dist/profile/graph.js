@@ -17,7 +17,13 @@ const collect = (input, surface, roots) => {
     const values = new Set();
     const add = (node, name, key = name.text) => {
         if (ambient &&
-            ['Globals', 'HostBindings', 'globals', 'globalThis'].includes(name.text))
+            [
+                'Globals',
+                'GlobalThis',
+                'HostBindings',
+                'globals',
+                'globalThis',
+            ].includes(name.text))
             throw new Error(`Reserved name: ${name.text}`);
         const id = `${path}#${key}`;
         surface.declarations[key] ??= {

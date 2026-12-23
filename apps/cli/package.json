@@ -1,5 +1,6 @@
 {
   "name": "hostlib",
+  "private": true,
   "version": "1.0.0",
   "description": "Generate and check isolated TypeScript APIs for Node.js, browsers and Workers",
   "license": "MIT",
@@ -10,9 +11,6 @@
     "directory": "apps/cli"
   },
   "type": "module",
-  "publishConfig": {
-    "access": "public"
-  },
   "bin": {
     "hostlib": "./dist/bin.js"
   },
@@ -21,9 +19,6 @@
   ],
   "engines": {
     "node": ">=24.11.0"
-  },
-  "scripts": {
-    "prepack": "node ../../tools/generator/index.ts cli"
   },
   "peerDependencies": {
     "typescript": "catalog:",

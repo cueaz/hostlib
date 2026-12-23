@@ -15,14 +15,14 @@
     }
   },
   "@hostlib/node": {
-    "version": "26.0.0",
+    "version": "26.6.0",
     "inputs": {
       "@types/node": "26.6.11",
       "undici-types": "8.9.0"
     }
   },
   "@hostlib/workerd": {
-    "version": "1.0.0",
+    "version": "5.20261217.0",
     "inputs": {
       "@cloudflare/workers-types": "5.20261217.1",
       "workerd": "1.20261217.1",
@@ -31,14 +31,14 @@
     }
   },
   "@hostlib/node@22": {
-    "version": "22.0.0",
+    "version": "22.20.0",
     "inputs": {
       "@types/node": "22.20.8",
       "undici-types": "6.21.0"
     }
   },
   "@hostlib/node@24": {
-    "version": "24.0.0",
+    "version": "24.19.0",
     "inputs": {
       "@types/node": "24.19.5",
       "undici-types": "7.24.6"

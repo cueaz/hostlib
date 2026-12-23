@@ -18,8 +18,13 @@ import {
   compareCoverage,
   compareDeclarations,
 } from '../tools/release/compatibility.ts';
-import { bump, pending } from '../tools/release/plan.ts';
-import { candidates, catalogRow, paired } from '../tools/release/upstream.ts';
+import { aligned, bump, pending } from '../tools/release/plan.ts';
+import {
+  candidates,
+  catalogRow,
+  paired,
+  supported,
+} from '../tools/release/upstream.ts';
 
 it('selects only mature stable versions and intersects runtime and type releases', () => {
   const versions = {
@@ -66,7 +71,7 @@ it('preserves the existing major and updates maintained majors independently', (
     [
       '--input-type=module',
       '-e',
-      `import {update} from ${JSON.stringify(resolve('tools/release/upstream.ts'))};await update('node',async()=>['28.0.1','24.2.0']);`,
+      `import {update} from ${JSON.stringify(resolve('tools/release/upstream.ts'))};await update('node',async()=>['28.0.1','24.2.0'],async()=>({v28:{start:'2000-01-01',end:'2099-12-31'},v24:{start:'2000-01-01',end:'2099-12-31'}}));`,
     ],
     { cwd },
   );
@@ -80,7 +85,7 @@ it('preserves the existing major and updates maintained majors independently', (
 });
 it('resumes incomplete batches without retagging maintenance releases as latest', () => {
   const first = pending(new Set());
-  expect(first.filter((p) => p.bootstrap)).toHaveLength(4);
+  expect(first.filter((p) => p.bootstrap)).toHaveLength(3);
   expect(first.find((p) => p.key === 'node22')?.distTag).toBe('node-22');
   const tags = new Set(first.map((p) => p.tag));
   expect(pending(tags)).toEqual([]);
@@ -154,4 +159,15 @@ it('scopes dependency changes to exactly one catalog entry', () => {
   expect(catalogRow(input, 'workerd')).toBe(3);
   expect(() => catalogRow(input.slice(0, 2), 'workerd')).toThrow();
   expect(() => catalogRow([...input, ...input], 'workerd')).toThrow();
+});
+
+it('aligns release lines and freezes retired inputs', () => {
+  expect(aligned('24.19.0', '24.19.6')).toBe('24.19.1');
+  expect(aligned('24.19.1', '24.20.5')).toBe('24.20.0');
+  expect(aligned('5.20261217.1', '5.20261218.2')).toBe('5.20261218.0');
+  expect(() => aligned('24.19.1', '24.18.5')).toThrow();
+  const calendar = { v22: { start: '2024-04-24', end: '2027-04-30' } };
+  expect(supported(calendar, '22', '2027-04-30')).toBe(true);
+  expect(supported(calendar, '22', '2027-05-01')).toBe(false);
+  expect(() => supported(calendar, '28', '2027-05-01')).toThrow();
 });

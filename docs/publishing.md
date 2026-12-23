@@ -4,25 +4,24 @@
 
 Use a successful main-branch **check** run. Download its candidates artifact.
 Keep that commit on main until the initial registry check completes. Publish
-the four RC tarballs in `bootstrap/` exactly as downloaded using an npm account with
+the three RC tarballs in `bootstrap/` exactly as downloaded using an npm account with
 access to the names and 2FA enabled.
 
 | npm package | First tarball | Version policy |
 | --- | --- | --- |
-| `@hostlib/node` | `node.tgz` | Node major, independent minor and patch |
+| `@hostlib/node` | `node.tgz` | Node types major and minor, independent patch |
 | `@hostlib/web` | `web.tgz` | SemVer for the Web API snapshot |
-| `@hostlib/workerd` | `workerd.tgz` | SemVer for a fixed date and flags |
-| `hostlib` | `cli.tgz` | SemVer for the CLI and bundled index |
+| `@hostlib/workerd` | `workerd.tgz` | Workers Types major and date, independent patch |
 
 Use `npm publish ./bootstrap/node.tgz --access public --tag next` and repeat
-for the other three names. The workflow compares each RC byte-for-byte
+for the other two names. The workflow compares each RC byte-for-byte
 and publishes the stable releases through OIDC. It also handles
 the remaining Node tarballs with maintenance tags. Never publish an older
 major using the default tag.
 
 Configure [npm trusted publishing](https://docs.npmjs.com/trusted-publishers/)
 once on each npm name for GitHub Actions, the owner and repository in the
-manifest, workflow `release.yaml`, and no environment. Enable publication. Complete all four registrations in the same session.
+manifest, workflow `release.yaml`, and no environment. Enable publication. Complete all three registrations in the same session.
 New trusted publishers need their first OIDC publish within two days. The
 next scheduled run starts within eight hours under normal scheduling.
 Use **Run workflow** with `retry` to start immediately if necessary.
@@ -38,8 +37,8 @@ to resume an unfinished batch. Set the repository
 variable `HOSTLIB_RELEASES` to `paused` for maintenance. Remove it to resume.
 
 A missing first version waits for the maintainer. An existing version must
-match the tested archive byte for byte. Each remaining outstanding version
-is reconciled before considering further dependency updates. Do not move or
+match the tested archive byte for byte. After bootstrap, each scheduled host retries its outstanding versions
+before taking new inputs. A manual retry considers all hosts. Do not move or
 recreate version tags. The scheduler uses finalized GitHub release tags as
 its completion record.
 

@@ -50,6 +50,8 @@ export const generateProfile = (args: string[]) => {
   const manifest = Object.fromEntries(entries.map((e) => [e.path, e.surface]));
   for (const entry of entries) {
     const base = join(dir, entry.path.slice('workerd/'.length));
+    for (const [file, text] of entry.support ?? [])
+      writeFileSync(join(dirname(base), file), text);
     writeFileSync(`${base}.d.ts`, entry.text);
     writeFileSync(`${base}.js`, runtimeModule(entry));
   }

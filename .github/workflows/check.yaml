@@ -7,6 +7,8 @@ permissions:
   contents: read
 jobs:
   verify:
+    outputs:
+      lines: ${{ steps.targets.outputs.lines }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -39,22 +41,21 @@ jobs:
           HOSTLIB_CANDIDATES: ${{ runner.temp }}/candidates
       - run: bash test/release.sh "$RUNNER_TEMP/candidates"
       - run: node tools/release/bootstrap.ts "$RUNNER_TEMP/candidates"
-      - run: ln -s "$PWD/packages/node/lines/24" node_modules/hostlib-node24 && node test/node-runtime.ts hostlib-node24
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: '22'
-      - run: ln -s "$PWD/packages/node/lines/22" node_modules/hostlib-node22 && node test/node-runtime.ts hostlib-node22
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: '26.15.1'
-      - run: node --experimental-ffi --experimental-stream-iter --experimental-vfs test/node-runtime.ts
-      - if: github.event_name == 'push'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      - id: targets
+        run: node tools/release/run.ts verify
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: candidates-${{ github.sha }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/candidates/
           if-no-files-found: error
           retention-days: 7
+
+  runtime:
+    needs: verify
+    uses: ./.github/workflows/runtime.yaml
+    with:
+      lines: ${{ needs.verify.outputs.lines }}
+      artifact: candidates-${{ github.sha }}-${{ github.run_attempt }}
 
   upstream:
     runs-on: ubuntu-latest

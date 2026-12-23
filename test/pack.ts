@@ -22,11 +22,9 @@ import { lines, maintenance } from '../tools/generator/node.ts';
 import { verifyWorker } from '../tools/generator/workerd.ts';
 import { verifyNodePackage } from './node-modules.ts';
 
-const directory = (name: string) =>
-  name === 'cli' ? 'apps/cli' : `packages/${name}`;
-const packages = [...hostNames, 'cli'];
-const packageName = (name: string) =>
-  name === 'cli' ? 'hostlib' : `@hostlib/${name}`;
+const directory = (name: string) => `packages/${name}`;
+const packages = hostNames;
+const packageName = (name: string) => `@hostlib/${name}`;
 const files = (dir: string) =>
   readdirSync(dir, { recursive: true, withFileTypes: true })
     .filter((file) => file.isFile())
@@ -133,21 +131,18 @@ for (const name of packages) {
   deepStrictEqual(pkg.name, packageName(name));
   deepStrictEqual(
     pkg.license,
-    name === 'node' || name === 'cli' ? 'MIT' : '(MIT AND Apache-2.0)',
+    name === 'node' ? 'MIT' : '(MIT AND Apache-2.0)',
   );
   for (const key of ['scripts', 'dependencies', 'devDependencies'])
     ok(!Object.hasOwn(pkg, key), `${name} leaked ${key}`);
   deepStrictEqual(readFileSync(join(dir, 'LICENSE')), readFileSync('LICENSE'));
-  if (name !== 'cli') {
+  {
     const versions = JSON.parse(
       readFileSync(join(dir, 'dist/versions.json'), 'utf8'),
     );
     deepStrictEqual(versions.version, pkg.version);
     const index = JSON.parse(
-      readFileSync(
-        join(cwd, 'node_modules/hostlib/dist/versions.json'),
-        'utf8',
-      ),
+      readFileSync(resolve('apps/cli/dist/versions.json'), 'utf8'),
     );
     deepStrictEqual(index[pkg.name], versions);
   }
@@ -175,10 +170,46 @@ for (const [path, bytes] of baseline) {
 }
 
 const manifest = JSON.parse(
-  readFileSync(join(installed('cli'), 'dist/manifest.json'), 'utf8'),
+  readFileSync(resolve('apps/cli/dist/manifest.json'), 'utf8'),
 );
 verifyWorker(join(installed('workerd'), 'dist'), manifest);
 
+// A type-only profile must not introduce a dependency in a lazy entry.
+const probe = join(cwd, 'lazy.mts');
+writeFileSync(
+  probe,
+  `import type { GlobalThis } from '@hostlib/web/globals/window';
+const host = globalThis as GlobalThis;
+export const title = () => host.Promise.resolve(host.document.title);
+`,
+);
+execFileSync(
+  'tsc',
+  [
+    '--ignoreConfig',
+    '--module',
+    'nodenext',
+    '--target',
+    'es2024',
+    '--strict',
+    '--verbatimModuleSyntax',
+    '--lib',
+    'es2024',
+    probe,
+  ],
+  { cwd, stdio: 'inherit' },
+);
+const emitted = readFileSync(join(cwd, 'lazy.mjs'), 'utf8');
+ok(!emitted.includes('import') && !emitted.includes('@hostlib'));
+const webExports = JSON.parse(
+  readFileSync(join(installed('web'), 'package.json'), 'utf8'),
+).exports;
+const runtimes = Object.keys(webExports)
+  .filter((key) => !key.includes('*') && webExports[key])
+  .map((key) => webExports[key].default);
+deepStrictEqual(new Set(runtimes).size, runtimes.length);
+for (const path of runtimes)
+  ok(!readFileSync(join(installed('web'), path), 'utf8').includes('import '));
 const coverage = verifyNodePackage(cwd, Object.keys(manifest));
 const example = join(cwd, 'lines.mts');
 writeFileSync(
@@ -243,7 +274,7 @@ for (const profile of ['isolated', 'dom']) {
 
 match(
   execFileSync(
-    join(cwd, 'node_modules/.bin/hostlib'),
+    resolve('apps/cli/dist/bin.js'),
     ['explain', 'node/fs/promises', 'readFile'],
     { cwd, encoding: 'utf8' },
   ),
@@ -272,7 +303,7 @@ execFileSync(
 );
 
 // The CLI's basic commands must run without the optional codegen peers.
-const cli = join(cwd, 'node_modules/.bin/hostlib');
+const cli = resolve('apps/cli/dist/bin.js');
 const run = (...args: string[]) =>
   execFileSync(cli, args, {
     cwd,

@@ -135,10 +135,17 @@ The upstream synchronizer versions each affected package once. It compares
 the old and candidate inputs, profiles, declaration statements and exported
 symbols. Optional interface additions undergo bidirectional TypeScript
 assignability checks. Reordered overloads, removed APIs, altered existing
-signatures and unclassified changes stop the run. Additions increment the
-minor, compatible refreshes increment the patch, and a change to the bundled
-index increments the CLI. New Node majors start at major.0.0. Changes to
-the standard Worker date or flags require a reviewed major release.
+signatures and unclassified changes stop the run. Web additions increment the
+minor and compatible refreshes increment the patch. Node follows the major
+and minor of `@types/node`. Workerd follows the Workers Types major and
+release date. Each new upstream line starts at patch zero. Hostlib owns
+subsequent patches. The internal CLI is private and never published.
+
+The Node resolver checks the official release schedule in UTC. A retired
+line retains its last inputs and package. Both CI and publication derive
+runtime tests from the recorded lines. A new line must pass the same
+consumer and runtime checks. Changes to the standard Worker date or flags
+require explicit review.
 
 For a maintainer-authored release, update the package version in the same
 change and run `pnpm build`. Use `packages/node/versions.json` for maintenance

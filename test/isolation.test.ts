@@ -46,7 +46,7 @@ it('marks maintained sources after any shebang', () => {
 it('keeps upstream notices and marks generated code consistently', () => {
   for (const file of outputs.filter((name) => /\.(?:js|cts|ts)$/.test(name))) {
     const text = readFileSync(file, 'utf8');
-    if (file.endsWith('.js')) {
+    if (file.endsWith('.js') || file.endsWith('environment.d.ts')) {
       expect(text.startsWith(banner()), file).toBe(true);
       continue;
     }
@@ -88,8 +88,12 @@ it('keeps upstream notices and marks generated code consistently', () => {
 it('does not add ambient names, modules or standard libraries to an importing program', () => {
   using api = new API();
   const root = resolve('test/empty.mts');
-  const check = (files: string[], lib: string[]) => {
-    using program = api.createProgram([root, ...files], { ...options, lib });
+  const check = (files: string[], lib: string[], types: string[] = []) => {
+    using program = api.createProgram([root, ...files], {
+      ...options,
+      lib,
+      types,
+    });
     validate(program);
     const checker = program.getProject().checker;
     const symbols = checker.getSymbolsInScope(
@@ -103,6 +107,10 @@ it('does not add ambient names, modules or standard libraries to an importing pr
         libraries.push(path);
         continue;
       }
+      if (!files.includes(path)) {
+        libraries.push(path);
+        continue;
+      }
       expect(isExternalModule(file), path).toBe(true);
       expect(file.libReferenceDirectives, path).toHaveLength(0);
       expect(file.typeReferenceDirectives, path).toHaveLength(0);
@@ -110,7 +118,9 @@ it('does not add ambient names, modules or standard libraries to an importing pr
     }
     return {
       libraries: libraries.sort(),
-      symbols: symbols.map((s) => s.name).sort(),
+      symbols: symbols
+        .map((s) => [s.name, s.flags, s.declarations.length])
+        .sort(),
       modules: checker
         .getAmbientModules()
         .map((s) => s.name)
@@ -128,4 +138,9 @@ it('does not add ambient names, modules or standard libraries to an importing pr
       );
     expect(check(inputs, lib), name).toEqual(check([], lib));
   }
-}, 30000);
+  const combined = outputs.filter((path) => /\.d\.c?ts$/.test(path));
+  for (const lib of [options.lib, [...options.lib, 'dom', 'dom.iterable']]) {
+    for (const types of [[], ['node']])
+      expect(check(combined, lib, types)).toEqual(check([], lib, types));
+  }
+}, 60000);

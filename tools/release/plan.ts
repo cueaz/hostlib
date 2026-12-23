@@ -16,7 +16,6 @@ export const packages = () => {
   const lines = read(nodeVersions);
   return new Map(
     Object.entries({
-      cli: 'apps/cli',
       web: 'packages/web',
       workerd: 'packages/workerd',
       node: 'packages/node',
@@ -79,11 +78,13 @@ const profiles = (version: string, items: Record<string, Inventory>) =>
     ]),
   );
 const inputs = (path: string) => read(`${path}/dist/versions.json`).inputs;
-const increment = (dir: string, minor: boolean) => {
-  const file = `${dir}/package.json`,
-    pkg = read(file);
-  pkg.version = bump(pkg.version, minor);
-  write(file, pkg);
+export const aligned = (version: string, upstream: string) => {
+  const base = `${upstream.split('.').slice(0, 2).join('.')}.0`;
+  compare(upstream, version);
+  if (compare(base, version) > 0) return base;
+  if (!version.startsWith(base.slice(0, -1)))
+    throw new Error('Upstream version regression');
+  return bump(version, false);
 };
 export const synchronize = async (host: string) => {
   using tmp = mkdtempDisposableSync(join(tmpdir(), 'hostlib-previous-'));
@@ -95,8 +96,7 @@ export const synchronize = async (host: string) => {
   );
   const old = packages();
   for (const [key, path] of old)
-    if (key !== 'cli')
-      cpSync(`${path}/dist`, join(tmp.path, key, 'dist'), { recursive: true });
+    cpSync(`${path}/dist`, join(tmp.path, key, 'dist'), { recursive: true });
   if (!(await update(host))) return false;
   pnpm('install', '--ignore-scripts', '--no-frozen-lockfile');
   pnpm('build');
@@ -105,25 +105,41 @@ export const synchronize = async (host: string) => {
   const next = profiles(active, read('apps/cli/dist/coverage.json').profiles);
   const report = compareCoverage(before, next);
   const lines = read(nodeVersions);
-  let minor = report.added;
   const planned: string[] = [];
   for (const [key, dir] of packages()) {
-    if (key === 'cli' || (key === 'node' && moved)) continue;
+    if (key === 'node' && moved) continue;
     const baseline =
       moved && key === `node${primary.split('.')[0]}` ? 'node' : key;
     const previous = join(tmp.path, baseline);
     if (JSON.stringify(inputs(previous)) === JSON.stringify(inputs(dir)))
       continue;
+    if (!key.startsWith(host))
+      throw new Error(`Unexpected inputs changed for ${key}`);
     const delta = compareDeclarations(
       join(previous, 'dist'),
       resolve(dir, 'dist'),
     );
     report.issues.push(...delta.issues.map((issue) => `${key}: ${issue}`));
-    minor ||= delta.added;
     planned.push(key);
     if (key.startsWith('node') && key !== 'node')
-      lines[key.slice(4)] = bump(lines[key.slice(4)], delta.added);
-    else increment(dir, delta.added);
+      lines[key.slice(4)] = aligned(
+        lines[key.slice(4)],
+        inputs(dir)['@types/node'],
+      );
+    else {
+      const file = `${dir}/package.json`;
+      const pkg = read(file);
+      pkg.version =
+        key === 'web'
+          ? bump(pkg.version, delta.added)
+          : aligned(
+              pkg.version,
+              inputs(dir)[
+                key === 'node' ? '@types/node' : '@cloudflare/workers-types'
+              ],
+            );
+      write(file, pkg);
+    }
   }
   if (report.issues.length)
     throw new Error(
@@ -132,7 +148,6 @@ export const synchronize = async (host: string) => {
   if (!planned.length && !moved)
     throw new Error('Catalog changed without updated inputs');
   write(nodeVersions, lines);
-  increment('apps/cli', minor);
   pnpm('build');
   return true;
 };

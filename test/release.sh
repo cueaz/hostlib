@@ -16,7 +16,7 @@ awk '
 grep -q 'pnpm publish' "$sandbox/publish.sh"
 bash -n "$sandbox/publish.sh"
 cd "$sandbox"
-GITHUB_REPOSITORY=$(tar -xOf cli.tgz package/package.json | jq -r '.repository.url | ltrimstr("git+https://github.com/") | rtrimstr(".git")')
+GITHUB_REPOSITORY=$(tar -xOf web.tgz package/package.json | jq -r '.repository.url | ltrimstr("git+https://github.com/") | rtrimstr(".git")')
 export GITHUB_REPOSITORY GITHUB_RUN_ID=1 GITHUB_RUN_ATTEMPT=1
 export SHA=1234567890123456789012345678901234567890
 gh() { echo "${HEAD_SHA:-$SHA}"; }

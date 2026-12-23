@@ -5,8 +5,7 @@
     {
       "matchPackageNames": [
         "@types/node",
-        "node22",
-        "node24",
+        "/^node[0-9]+$/",
         "workerd",
         "@cloudflare/workers-types",
         "@typescript/dom-lib-generator",
