@@ -16,6 +16,7 @@ import {
   isModuleDeclaration,
   isPropertySignatureDeclaration,
   isUnionTypeNode,
+  isVariableStatement,
 } from 'typescript/ast/is';
 import { API, type Checker, SymbolFlags } from 'typescript/sync';
 import {
@@ -27,6 +28,28 @@ import { resolveSymbol } from '../generator/node-bindings.ts';
 import { options, validate } from '../generator/program.ts';
 
 type Profiles = Record<string, Inventory>;
+// A declared class can exist solely in type space on a particular date.
+// The inventory test probes every binding independently in the native VM.
+export const typeOnlyWorker = (
+  path: string,
+  key: string,
+  records: Inventory,
+) => {
+  const value = records[key];
+  const type = records[`type:${key.slice(7)}`];
+  return (
+    path === 'workerd/globals' &&
+    key.startsWith('global:') &&
+    value?.status === 'excluded' &&
+    value.reason === 'Unavailable in the selected runtime' &&
+    type?.status === 'emitted' &&
+    type.signature === value.signature
+  );
+};
+const promoted = (path: string, key: string, old: Inventory, next: Inventory) =>
+  typeOnlyWorker(path, key, old) &&
+  next[key]?.status === 'transformed' &&
+  !next[key]?.reason;
 export const compareCoverage = (old: Profiles, next: Profiles) => {
   const issues: string[] = [];
   let added = false;
@@ -34,6 +57,16 @@ export const compareCoverage = (old: Profiles, next: Profiles) => {
     if (!next[path]) issues.push(path);
     for (const [key, a] of Object.entries(records)) {
       const b = next[path]?.[key];
+      if (b && promoted(path, key, records, next[path]!)) {
+        added = true;
+        continue;
+      }
+      if (
+        typeOnlyWorker(path, key, records) &&
+        next[path] &&
+        typeOnlyWorker(path, key, next[path]!)
+      )
+        continue;
       if (
         !b ||
         a.status !== b.status ||
@@ -46,7 +79,8 @@ export const compareCoverage = (old: Profiles, next: Profiles) => {
   for (const [path, records] of Object.entries(next)) {
     for (const [key, item] of Object.entries(records))
       if (!old[path]?.[key]) {
-        if (item.status === 'excluded') issues.push(`${path}#${key}`);
+        if (item.status === 'excluded' && !typeOnlyWorker(path, key, records))
+          issues.push(`${path}#${key}`);
         else added = true;
       }
   }
@@ -302,6 +336,10 @@ export const compareDeclarations = (
       );
       for (const [id, item] of Object.entries(left)) {
         const current = right[id];
+        if (promoted(ambient, id, left, right)) {
+          added = true;
+          continue;
+        }
         if (!current || item.status !== current.status)
           issues.push(`${ambient}#${id}`);
         else if (item.signature !== current.signature)
@@ -414,6 +452,33 @@ export const compareDeclarations = (
         issues.push(`${file}#${name} incompatible`);
     }
     for (const statement of remaining) {
+      if (
+        evidence &&
+        isVariableStatement(statement) &&
+        statement.getText().startsWith('export const ')
+      ) {
+        const profile = evidence.prefix + file.replace(/\.d\.c?ts$/, '');
+        const declarations = statement.declarationList.declarations;
+        if (
+          declarations.length &&
+          declarations.every((d) => {
+            const name = d.name.getText();
+            const item = evidence.after[profile]?.[`value:${name}`];
+            return (
+              !original.has(name) &&
+              candidate.has(name) &&
+              item?.status === 'emitted' &&
+              createHash('sha256')
+                .update(d.getText())
+                .update('\0')
+                .digest('hex') === item.signature
+            );
+          })
+        ) {
+          added = true;
+          continue;
+        }
+      }
       const name =
         'name' in statement
           ? (statement.name as Node | undefined)?.getText()

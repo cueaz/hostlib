@@ -18,14 +18,34 @@ import { options } from '../tools/generator/program.ts';
 import { discoverProfiles } from '../tools/generator/web.ts';
 import {
   projectWorkerd,
+  runWorker,
   standard,
   standardTypes,
   validateProfile,
 } from '../tools/generator/workerd.ts';
 
+import { typeOnlyWorker } from '../tools/release/compatibility.ts';
+
 const read = (path: string) => JSON.parse(readFileSync(path, 'utf8'));
 const snapshot = 'apps/cli/dist/coverage.json';
-it('requires explicit review of every change to the standard exclusions', () => {
+it('verifies every declared worker global independently against the running VM', () => {
+  const records: Inventory = read(snapshot).profiles['workerd/globals'];
+  const names = Object.keys(records)
+    .filter((k) => k.startsWith('global:'))
+    .map((k) => k.slice(7));
+  assert.ok(names.length);
+  const bindings = JSON.parse(
+    runWorker(
+      `export default {test(){console.log(JSON.stringify(${JSON.stringify(names)}.filter(name=>name in globalThis)))}}`,
+    ),
+  );
+  assert.deepStrictEqual(
+    bindings,
+    names.filter((name) => records[`global:${name}`]!.status !== 'excluded'),
+  );
+});
+
+it('requires explicit review of exclusions without native type-only evidence', () => {
   const profiles: Record<string, Inventory> = read(snapshot).profiles;
   assert.deepStrictEqual(
     Object.keys(profiles).sort(),
@@ -34,7 +54,10 @@ it('requires explicit review of every change to the standard exclusions', () => 
   const exclusions: Record<string, string[]> = {};
   for (const [path, items] of Object.entries(profiles)) {
     const missing = Object.keys(items)
-      .filter((k) => items[k]!.status === 'excluded')
+      .filter(
+        (k) =>
+          items[k]!.status === 'excluded' && !typeOnlyWorker(path, k, items),
+      )
       .sort();
     for (const key of missing) assert.ok(items[key]!.reason);
     if (missing.length) exclusions[path] = missing;

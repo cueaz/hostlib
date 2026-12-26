@@ -24,6 +24,7 @@ import { aligned, bump, pending } from '../tools/release/plan.ts';
 import {
   candidates,
   catalogRow,
+  metadata,
   paired,
   supported,
   webVersion,
@@ -325,4 +326,108 @@ export type { Globals, State };`;
     assert.deepStrictEqual([...evidence.changes], [`${path}#global:read`]);
     writeFileSync(join(b, file), source([type, ...overloads]));
   }
+});
+
+it('retries transient metadata failures with bounded backoff and rejects invalid inputs', async () => {
+  const delays: number[] = [];
+  const wait = async (ms: number) => {
+    delays.push(ms);
+  };
+  const url = 'https://example.invalid/inputs';
+  const results = [
+    new Response(null, { status: 503 }),
+    new Response(null, { status: 429, headers: { 'Retry-After': '4' } }),
+    Response.json({ ok: true }),
+  ];
+  assert.deepStrictEqual(
+    await metadata(url, async () => results.shift()!, wait),
+    { ok: true },
+  );
+  assert.deepStrictEqual(delays, [1000, 4000]);
+  delays.length = 0;
+  await assert.rejects(
+    metadata(url, async () => new Response(null, { status: 404 }), wait),
+    /HTTP 404/,
+  );
+  await assert.rejects(
+    metadata(url, async () => new Response('invalid'), wait),
+    SyntaxError,
+  );
+  assert.deepStrictEqual(delays, []);
+  await assert.rejects(
+    metadata(
+      url,
+      async () => {
+        throw new TypeError('offline');
+      },
+      wait,
+    ),
+    /offline/,
+  );
+  assert.deepStrictEqual(delays, [1000, 2000, 4000]);
+});
+
+it('accepts type-only additions only when the worker type is emitted from the same source', () => {
+  const path = 'workerd/globals';
+  const type = { status: 'emitted' as const, lines: [1], signature: 'a' };
+  const value = {
+    ...type,
+    status: 'excluded' as const,
+    reason: 'Unavailable in the selected runtime',
+  };
+  const missing = { 'global:Example': value, 'type:Example': type };
+  const empty = { [path]: {} };
+  assert.deepStrictEqual(
+    compareCoverage(empty, { [path]: missing }).issues,
+    [],
+  );
+  for (const records of [
+    { 'global:Example': value },
+    { ...missing, 'type:Example': { ...type, signature: 'b' } },
+    { ...missing, 'global:Example': { ...value, reason: 'unknown' } },
+  ]) {
+    assert.ok(compareCoverage(empty, { [path]: records }).issues.length);
+  }
+  const available = {
+    [path]: {
+      ...missing,
+      'global:Example': { ...type, status: 'transformed' as const },
+    },
+  };
+  assert.deepStrictEqual(compareCoverage({ [path]: missing }, available), {
+    added: true,
+    issues: [],
+  });
+  assert.ok(compareCoverage(available, { [path]: missing }).issues.length);
+});
+
+it('requires a matching source fingerprint for new native constants', () => {
+  using tmp = mkdtempDisposableSync(join(tmpdir(), 'hostlib-const-'));
+  const a = join(tmp.path, 'old'),
+    b = join(tmp.path, 'new');
+  mkdirSync(a);
+  mkdirSync(b);
+  const base = 'export function read(): void;';
+  writeFileSync(join(a, 'api.d.ts'), base);
+  const statement = 'added: unique symbol';
+  const item = {
+    status: 'emitted' as const,
+    signature: createHash('sha256')
+      .update(statement)
+      .update('\0')
+      .digest('hex'),
+    lines: [1],
+  };
+  const evidence = {
+    prefix: 'workerd/',
+    before: {},
+    after: { 'workerd/api': { 'value:added': item } },
+    changes: new Set<string>(),
+  };
+  const check = (text: string) => {
+    writeFileSync(join(b, 'api.d.ts'), `${base}\nexport const ${text};`);
+    return compareDeclarations(a, b, evidence);
+  };
+  assert.deepStrictEqual(check(statement), { added: true, issues: [] });
+  assert.ok(check('added: string').issues.length);
 });

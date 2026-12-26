@@ -155,7 +155,11 @@ Read `apps/cli/dist/coverage.json`.
 Every indexed record is emitted, aliased, transformed or explicitly excluded.
 Unrecognized structures stop generation. Source lines identify overloads and
 merged declarations. Review changes in `tools/contracts/exclusions.json`
-against the runtime probe and TypeScript standard libraries. Standard tests require the exact exclusion list.
+against the runtime probe and TypeScript standard libraries. The static list covers
+exceptions requiring manual review. For workerd classes with an identical
+emitted type and unavailable constructor, each test run checks the name
+directly in the native global object. The full list remains in coverage.json.
+A previously available constructor disappearing stops publication.
 
 Web globals are enumerated from the original declaration tree. Worker modules
 are checked against a separate compiler program built from the unmodified
@@ -189,7 +193,7 @@ module and checks the generated bindings, exports and facade. Reordering
 unrelated globals does not alter an overload group.
 
 The workflow reports potentially breaking source changes even when hostlib
-faithfully reproduces them. Missing APIs, changed exclusions, unexplained
+faithfully reproduces them. Missing APIs, unverified exclusions, unexplained
 signature changes and facade drift stop publication. Web increments its major
 for potentially breaking upstream signatures, minor for additions and patch
 for compatible refreshes. Node follows the major

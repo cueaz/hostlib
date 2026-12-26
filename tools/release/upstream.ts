@@ -5,6 +5,7 @@
  */
 
 import { readFileSync, writeFileSync } from 'node:fs';
+import { setTimeout as sleep } from 'node:timers/promises';
 
 export const read = (path: string) => JSON.parse(readFileSync(path, 'utf8'));
 export const write = (path: string, data: unknown) =>
@@ -39,13 +40,52 @@ export const candidates = (data: Metadata, now = Date.now()) => {
     )
     .sort((a, b) => compare(b, a));
 };
+// Only idempotent metadata reads are retried. Invalid JSON and policy
+// failures must surface immediately, without falling back to stale inputs.
+export const metadata = async <T>(
+  url: string | URL,
+  request = fetch,
+  wait: (ms: number) => Promise<void> = sleep,
+): Promise<T> => {
+  for (let attempt = 0; ; attempt++) {
+    const delay = 1000 * 2 ** attempt;
+    let response: Response;
+    try {
+      response = await request(url, {
+        signal: AbortSignal.timeout(60000),
+        redirect: 'error',
+      });
+    } catch (error) {
+      if (
+        attempt >= 3 ||
+        !(
+          error instanceof TypeError ||
+          (error instanceof Error && error.name === 'TimeoutError')
+        )
+      )
+        throw error;
+      console.warn(`Retrying ${url} after network failure`);
+      await wait(delay);
+      continue;
+    }
+    if (response.ok) return (await response.json()) as T;
+    await response.body?.cancel();
+    const retry = Number(response.headers.get('retry-after') ?? 0) * 1000;
+    if (
+      attempt >= 3 ||
+      ![408, 429, 500, 502, 503, 504].includes(response.status) ||
+      !Number.isFinite(retry) ||
+      retry > 60000
+    )
+      throw new Error(`HTTP ${response.status} for ${url}`);
+    console.warn(`Retrying ${url} after HTTP ${response.status}`);
+    await wait(Math.max(delay, retry));
+  }
+};
 const releases = async (name: string) => {
-  const res = await fetch(
+  const data = await metadata<Metadata>(
     `https://registry.npmjs.org/${name.replace('/', '%2F')}`,
-    { signal: AbortSignal.timeout(60000) },
   );
-  if (!res.ok) throw new Error(`${name} registry error ${res.status}`);
-  const data = (await res.json()) as Metadata;
   const versions = candidates(data);
   const latest = data['dist-tags'].latest;
   if (versions[0] !== latest)
@@ -123,14 +163,10 @@ export const supported = (schedule: Schedule, major: string, day: string) => {
     throw new Error(`Missing or invalid Node schedule for ${major}`);
   return line.start <= day && day <= line.end;
 };
-const nodeSchedule = async () => {
-  const response = await fetch(
+const nodeSchedule = () =>
+  metadata<Schedule>(
     'https://raw.githubusercontent.com/nodejs/Release/main/schedule.json',
-    { signal: AbortSignal.timeout(30000) },
   );
-  if (!response.ok) throw new Error(`Node schedule HTTP ${response.status}`);
-  return (await response.json()) as Schedule;
-};
 export const update = async (
   host: string,
   lookup = releases,
@@ -161,12 +197,13 @@ export const update = async (
     url.searchParams.set('sha', 'main');
     url.searchParams.set('until', new Date(cutoff).toISOString());
     url.searchParams.set('per_page', '1');
-    const response = await fetch(url, { signal: AbortSignal.timeout(30000) });
-    if (!response.ok) throw new Error(`DOM revision HTTP ${response.status}`);
-    const [candidate] = (await response.json()) as {
-      sha: string;
-      commit: { committer: { date: string } };
-    }[];
+    const [candidate] =
+      await metadata<
+        {
+          sha: string;
+          commit: { committer: { date: string } };
+        }[]
+      >(url);
     if (
       !candidate ||
       !/^[a-f0-9]{40}$/.test(candidate.sha) ||
@@ -174,13 +211,9 @@ export const update = async (
     )
       throw new Error('Missing mature DOM generator revision');
     const revision = candidate.sha;
-    const lockResponse = await fetch(
+    const lock = await metadata<GeneratorLock>(
       `https://raw.githubusercontent.com/microsoft/TypeScript-DOM-lib-generator/${revision}/package-lock.json`,
-      { signal: AbortSignal.timeout(30000), redirect: 'error' },
     );
-    if (!lockResponse.ok)
-      throw new Error(`DOM lock HTTP ${lockResponse.status}`);
-    const lock = (await lockResponse.json()) as GeneratorLock;
     const index = row(generator);
     content[index] = content[index]!.replace(/[a-f0-9]{40}$/, revision);
     for (const name of Object.keys(
