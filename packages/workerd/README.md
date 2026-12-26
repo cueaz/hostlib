@@ -1,6 +1,6 @@
 # @hostlib/workerd
 
-Write Cloudflare Workers with explicit imports for Worker globals, handler types, and native classes.
+Import Cloudflare Workers APIs without adding Workers globals to every TypeScript file.
 
 ## Why use it?
 

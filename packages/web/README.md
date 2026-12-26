@@ -1,6 +1,6 @@
 # @hostlib/web
 
-Give each TypeScript module the browser APIs of a page, worker, or audio worklet.
+Import browser and worker APIs without adding `DOM` or `WebWorker` to your TypeScript `lib`.
 
 ## Why use it?
 

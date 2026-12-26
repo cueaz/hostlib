@@ -1,7 +1,18 @@
 {
   "name": "hostlib",
   "version": "2.0.0",
-  "description": "Generate and check isolated TypeScript APIs for Node.js, browsers and Workers",
+  "description": "Find hostlib imports and generate TypeScript entry points for browsers, Node.js and Cloudflare Workers",
+  "keywords": [
+    "typescript",
+    "types",
+    "globals",
+    "hostlib",
+    "cli",
+    "codegen",
+    "nodejs",
+    "browser",
+    "cloudflare-workers"
+  ],
   "license": "MIT",
   "author": "cueaz",
   "repository": {

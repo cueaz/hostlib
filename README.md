@@ -1,18 +1,15 @@
 # hostlib
 
-Type-check browser, worker, and Node.js code in one project without leaking globals between them.
+Import browser, worker, and Node.js APIs without adding `DOM` to `lib` or `node` to `types` in your `tsconfig.json`.
 
 ## Why hostlib?
 
-You move a search indexer off the main thread and into a Web Worker. It still
-writes progress to `document.title`. If the page and worker share a TypeScript
-project with the DOM library enabled, that line can pass type checking and
-then crash the worker.
+A page can write to `document.title`. A worker cannot. A server can read
+`process.env`. A browser cannot. Enable all three environments globally
+and TypeScript can accept code that fails as soon as it runs.
 
-TypeScript gives the files in a project a shared set of global declarations.
-Your page and worker run in different environments. **hostlib lets each module
-import the environment it uses**, so the editor can tell you which APIs belong
-there.
+With hostlib, each file imports the APIs it can use. You can keep one
+TypeScript project and start with only ECMAScript globals.
 
 In `indexer.ts`, the worker sends progress to the page.
 

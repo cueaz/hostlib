@@ -1,7 +1,17 @@
 {
   "name": "@hostlib/node",
   "version": "22.20.1",
-  "description": "Isolated Node.js API contracts",
+  "description": "Import Node.js built-ins and globals without enabling project-wide Node types",
+  "keywords": [
+    "typescript",
+    "types",
+    "globals",
+    "hostlib",
+    "node",
+    "nodejs",
+    "node-types",
+    "builtins"
+  ],
   "license": "MIT",
   "author": "cueaz",
   "repository": {

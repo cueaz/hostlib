@@ -1,7 +1,17 @@
 {
   "name": "@hostlib/workerd",
   "version": "5.20261217.1",
-  "description": "Isolated Cloudflare Workers APIs",
+  "description": "Import Cloudflare Workers APIs and handler types without project-wide Worker globals",
+  "keywords": [
+    "typescript",
+    "types",
+    "globals",
+    "hostlib",
+    "cloudflare",
+    "cloudflare-workers",
+    "workerd",
+    "durable-objects"
+  ],
   "license": "(MIT AND Apache-2.0)",
   "author": "cueaz",
   "repository": {

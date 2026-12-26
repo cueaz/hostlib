@@ -1,7 +1,18 @@
 {
   "name": "@hostlib/web",
   "version": "2.0.0",
-  "description": "Module-scoped Window, Worker and AudioWorklet APIs",
+  "description": "Import browser, worker and audio worklet APIs without project-wide DOM types",
+  "keywords": [
+    "typescript",
+    "types",
+    "globals",
+    "hostlib",
+    "dom",
+    "browser",
+    "web-worker",
+    "service-worker",
+    "audio-worklet"
+  ],
   "license": "(MIT AND Apache-2.0)",
   "author": "cueaz",
   "repository": {

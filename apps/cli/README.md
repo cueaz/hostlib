@@ -1,6 +1,6 @@
 # hostlib
 
-Find TypeScript APIs across runtimes and generate a typed entry point for each environment in your project.
+Find the right TypeScript import for a runtime API and generate typed entry points for your project.
 
 ## Find the right import
 
