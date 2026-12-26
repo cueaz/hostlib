@@ -51,6 +51,13 @@ export const verifyNodePackage = (cwd: string, paths: string[]) => {
       const path = `${pkg}/${name.slice(5)}`;
       return `type Native${i} = typeof import('${name}'); type Local${i} = typeof import('${path}');`;
     });
+    tests.push(`
+      type Original = import('node:module').SourceMapPayload;
+      type Packed = import('${pkg}/module').SourceMapPayload;
+      declare const original: Original, packed: Packed;
+      const fromUpstream: Packed = original;
+      const toUpstream: Original = packed;
+    `);
     writeFileSync(file, tests.join('\n'));
     using comparison = api.createProgram([node.index, file], config);
     validate(comparison);

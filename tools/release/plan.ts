@@ -5,7 +5,7 @@
  */
 
 import { execFileSync } from 'node:child_process';
-import { cpSync, mkdtempDisposableSync } from 'node:fs';
+import { appendFileSync, cpSync, mkdtempDisposableSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import type { Inventory } from '../generator/inventory.ts';
@@ -121,11 +121,26 @@ export const synchronize = async (host: string) => {
       continue;
     if (!key.startsWith(host))
       throw new Error(`Unexpected inputs changed for ${key}`);
+    const changes = new Set<string>();
+    const prefix = key.startsWith('node')
+      ? `node/v${inputs(dir)['@types/node'].split('.')[0]}/`
+      : `${key}/`;
     const delta = compareDeclarations(
       join(previous, 'dist'),
       resolve(dir, 'dist'),
+      { prefix, before, after: next, changes },
     );
     report.issues.push(...delta.issues.map((issue) => `${key}: ${issue}`));
+    if (changes.size) {
+      const summary = [
+        '### Potentially breaking upstream declarations',
+        ...[...changes].map((id) => `- ${id}`),
+        '',
+      ].join('\n');
+      console.log(summary);
+      if (process.env.GITHUB_STEP_SUMMARY)
+        appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary);
+    }
     planned.push(key);
     if (key.startsWith('node') && key !== 'node')
       lines[key.slice(4)] = aligned(
@@ -137,7 +152,9 @@ export const synchronize = async (host: string) => {
       const pkg = read(file);
       pkg.version =
         key === 'web'
-          ? bump(pkg.version, delta.added)
+          ? changes.size
+            ? `${Number(pkg.version.split('.')[0]) + 1}.0.0`
+            : bump(pkg.version, delta.added)
           : aligned(
               pkg.version,
               inputs(dir)[

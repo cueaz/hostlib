@@ -181,9 +181,18 @@ JavaScript and compile installed declarations with library checking enabled.
 The upstream synchronizer versions each affected package once. It compares
 the old and candidate inputs, profiles, declaration statements and exported
 symbols. Optional interface additions undergo bidirectional TypeScript
-assignability checks. Reordered overloads, removed APIs, altered existing
-signatures and unclassified changes stop the run. Web additions increment the
-minor and compatible refreshes increment the patch. Node follows the major
+assignability checks. The source inventory hashes merged declarations in order.
+For Node, the release check reconstructs the source signature before and
+after a change, accounting for the ambient declare modifier. For Web and
+workerd globals it hashes the input declarations again from the generated
+module and checks the generated bindings, exports and facade. Reordering
+unrelated globals does not alter an overload group.
+
+The workflow reports potentially breaking source changes even when hostlib
+faithfully reproduces them. Missing APIs, changed exclusions, unexplained
+signature changes and facade drift stop publication. Web increments its major
+for potentially breaking upstream signatures, minor for additions and patch
+for compatible refreshes. Node follows the major
 and minor of `@types/node`. Workerd follows the Workers Types major and
 release date. Each new upstream line starts at patch zero. Hostlib owns
 subsequent patches. The public CLI tracks changes to its bundled index. Internal release comparisons run from `tools/release/compare.ts`.

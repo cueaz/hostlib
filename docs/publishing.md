@@ -46,9 +46,19 @@ its completion record.
 The resolver selects stable non-deprecated registry releases at least
 48 hours old. It pins the Microsoft DOM generator by commit, pairs the
 Workers packages by date and patch, and tracks Node lines independently.
-The compiler compares the previous and candidate declarations. An uncertain
-change fails closed. Inspect the failing run and submit a reviewed migration
+The DOM revision also selects its tested browser compatibility data and
+WebIDL from its own package-lock.json. Both packages must independently
+satisfy registry age and deprecation checks. Other DOM inputs advance
+independently. A missing or regressing pin stops the run.
+
+The compiler compares the previous and candidate declarations. A signature
+change that matches both upstream fingerprints is reported separately from
+projection drift. An uncertain change fails closed. Inspect the failing run and submit a reviewed migration
 when a change cannot be classified safely.
+
+A successful prepare job with an empty plan is a no-op. For a publication,
+check record, each publish job and finalize. The prepare summary lists
+candidates and potential consumer incompatibilities, not completed releases.
 
 Read-only jobs build, pack, install and test the candidates. The record job
 applies the patch only to the Git index. It validates the staged objects

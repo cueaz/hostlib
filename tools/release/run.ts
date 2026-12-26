@@ -42,6 +42,20 @@ const lines = [
 ];
 const result = { changed, plan, lines };
 console.log(result);
+if (process.env.GITHUB_STEP_SUMMARY)
+  appendFileSync(
+    process.env.GITHUB_STEP_SUMMARY,
+    [
+      `### Release plan for ${mode}`,
+      mode === 'verify'
+        ? 'Verification only. Publishing is disabled.'
+        : plan.length
+          ? 'Pending publication after validation.'
+          : 'No eligible changes. No packages will be published.',
+      ...plan.map((item) => `- ${item.name}@${item.version} (${item.distTag})`),
+      '',
+    ].join('\n'),
+  );
 if (process.env.GITHUB_OUTPUT)
   for (const [name, value] of Object.entries(result))
     appendFileSync(

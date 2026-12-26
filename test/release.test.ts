@@ -6,6 +6,7 @@
 
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import {
   mkdirSync,
   mkdtempDisposableSync,
@@ -25,6 +26,7 @@ import {
   catalogRow,
   paired,
   supported,
+  webVersion,
 } from '../tools/release/upstream.ts';
 
 it('selects only mature stable versions and intersects runtime and type releases', () => {
@@ -199,4 +201,128 @@ it('aligns release lines and freezes retired inputs', () => {
   assert.strictEqual(supported(calendar, '22', '2027-04-30'), true);
   assert.strictEqual(supported(calendar, '22', '2027-05-01'), false);
   assert.throws(() => supported(calendar, '28', '2027-05-01'));
+});
+
+it('binds IDL and browser data to the same mature generator revision', () => {
+  for (const name of ['@webref/idl', '@mdn/browser-compat-data']) {
+    const lock = {
+      packages: { [`node_modules/${name}`]: { version: '1.0.0' } },
+    };
+    assert.strictEqual(webVersion(name, ['1.1.0', '1.0.0'], lock), '1.0.0');
+    assert.throws(() => webVersion(name, ['1.1.0'], lock));
+    assert.throws(() => webVersion(name, ['1.0.0'], { packages: {} }));
+  }
+  assert.strictEqual(
+    webVersion('@webref/css', ['1.1.0', '1.0.0'], { packages: {} }),
+    '1.1.0',
+  );
+});
+
+it('requires independent source fingerprints on both sides of a breaking change', () => {
+  using tmp = mkdtempDisposableSync(join(tmpdir(), 'hostlib-payload-'));
+  const before = join(tmp.path, 'before'),
+    after = join(tmp.path, 'after');
+  mkdirSync(before);
+  mkdirSync(after);
+  const source = 'namespace Payload { interface Data { names: string[] } }';
+  const next = source.replace('string[]', 'Array<string | null>');
+  const file = 'example.d.cts';
+  const project = (text: string) => `declare ${text}\nexport = Payload;`;
+  const profiles = (text: string) => ({
+    'node/v30/example': {
+      'source:example#Payload': {
+        status: 'transformed' as const,
+        lines: [1],
+        signature: createHash('sha256').update(text).update('\0').digest('hex'),
+      },
+    },
+  });
+  writeFileSync(join(before, file), project(source));
+  writeFileSync(join(after, file), project(next));
+  const evidence = {
+    prefix: 'node/v30/',
+    before: profiles(source),
+    after: profiles(next),
+    changes: new Set<string>(),
+  };
+  assert.ok(compareDeclarations(before, after).issues.length);
+  assert.ok(
+    compareDeclarations(before, after, {
+      ...evidence,
+      before: profiles('mismatch'),
+    }).issues.length,
+  );
+  assert.deepStrictEqual(
+    compareDeclarations(before, after, evidence).issues,
+    [],
+  );
+  assert.deepStrictEqual([...evidence.changes], ['node/v30/example#Payload']);
+  writeFileSync(
+    join(after, file),
+    project(next.replace('names:', 'extra: number; names:')),
+  );
+  assert.ok(compareDeclarations(before, after, evidence).issues.length);
+});
+
+it('checks ambient inputs, overload order and the generated facade independently', () => {
+  using tmp = mkdtempDisposableSync(join(tmpdir(), 'hostlib-ambient-'));
+  const a = join(tmp.path, 'old'),
+    b = join(tmp.path, 'next');
+  mkdirSync(a);
+  mkdirSync(b);
+  const overloads = [
+    'declare function read(x: string): 1;',
+    'declare function read(x: number): 2;',
+  ];
+  const type = 'interface State { ready: boolean }';
+  const facade = `interface HostBindings {
+  readonly globalThis: Globals;
+  readonly read: typeof read;
+}
+type Globals = HostBindings;
+export type { Globals, State };`;
+  const source = (nodes: string[]) => `${nodes.join('\n')}\n${facade}`;
+  const item = (nodes: string[]) => ({
+    status: 'emitted' as const,
+    lines: [1],
+    signature: createHash('sha256')
+      .update(`${nodes.join('\0')}\0`)
+      .digest('hex'),
+  });
+  for (const [prefix, file, path] of [
+    ['web/', 'window.d.ts', 'web/globals/window'],
+    ['workerd/', 'globals.d.ts', 'workerd/globals'],
+  ] as const) {
+    const profiles = (nodes: string[]) => ({
+      [path]: { 'global:read': item(nodes), 'type:State': item([type]) },
+    });
+    const evidence = {
+      prefix,
+      before: profiles(overloads),
+      after: profiles(overloads),
+      changes: new Set<string>(),
+    };
+    writeFileSync(join(a, file), source([type, ...overloads]));
+    const check = (text: string) => {
+      writeFileSync(join(b, file), text);
+      return compareDeclarations(a, b, evidence);
+    };
+    assert.deepStrictEqual(check(source([...overloads, type])).issues, []);
+    assert.throws(
+      () => check(source([type, ...overloads.toReversed()])),
+      /Source mismatch/,
+    );
+    assert.throws(
+      () =>
+        check(source([type, ...overloads]).replace('typeof read', 'unknown')),
+      /readonly read/,
+    );
+    evidence.after = profiles(overloads.toReversed());
+    assert.deepStrictEqual(
+      check(source([type, ...overloads.toReversed()])).issues,
+      [],
+    );
+    assert.deepStrictEqual([...evidence.changes], [`${path}#global:read`]);
+    writeFileSync(join(b, file), source([type, ...overloads]));
+  }
 });

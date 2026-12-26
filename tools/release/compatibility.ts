@@ -4,9 +4,11 @@
  * SPDX-License-Identifier: MIT
  */
 
+import { deepStrictEqual, ok, strictEqual } from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { FunctionDeclaration, Node } from 'typescript/ast';
+import type { FunctionDeclaration, Node, Statement } from 'typescript/ast';
 import {
   isFunctionDeclaration,
   isInterfaceDeclaration,
@@ -16,7 +18,11 @@ import {
   isUnionTypeNode,
 } from 'typescript/ast/is';
 import { API, type Checker, SymbolFlags } from 'typescript/sync';
-import type { Inventory } from '../generator/inventory.ts';
+import {
+  globalDeclarations,
+  type Inventory,
+  record,
+} from '../generator/inventory.ts';
 import { resolveSymbol } from '../generator/node-bindings.ts';
 import { options, validate } from '../generator/program.ts';
 
@@ -124,9 +130,123 @@ const widerInputs = (checker: Checker, old: Node, next: Node) => {
   return text === old.getText();
 };
 
+// Compare the full merged declaration, including overload order, against
+// signatures collected from the original input before projection. A change
+// in the same file or even the same symbol is insufficient evidence.
+type Evidence = {
+  prefix: string;
+  before: Profiles;
+  after: Profiles;
+  changes: Set<string>;
+};
+// The adapter copies the full ambient input and appends a small facade.
+// Recompute every source fingerprint from the published module. Validate the
+// two generated lists independently and compare the remaining facade exactly.
+const ambientContract = (
+  statements: readonly Statement[],
+  profile: string,
+  inventory: Inventory,
+) => {
+  const offset = statements.findIndex(
+    (s) => isInterfaceDeclaration(s) && s.name.text === 'HostBindings',
+  );
+  ok(offset > 0, `Missing bindings in ${profile}`);
+  const all = globalDeclarations(statements.slice(0, offset), profile);
+  const observed: Inventory = {};
+  for (const [id, nodes] of all) {
+    record(observed, id, 'emitted', nodes);
+    strictEqual(
+      observed[id]!.signature,
+      inventory[id]?.signature,
+      `Source mismatch: ${profile}#${id}`,
+    );
+  }
+  deepStrictEqual(
+    [...all.keys()].sort(),
+    Object.keys(inventory).sort(),
+    profile,
+  );
+  const names = (prefix: string) =>
+    Object.keys(inventory)
+      .filter(
+        (id) => id.startsWith(prefix) && inventory[id]!.status !== 'excluded',
+      )
+      .map((id) => id.slice(prefix.length))
+      .sort();
+  const tail = statements.slice(offset).map((s) => s.getText());
+  strictEqual(
+    tail.shift(),
+    [
+      'interface HostBindings {',
+      '  readonly globalThis: Globals;',
+      ...names('global:').map((n) => `  readonly ${n}: typeof ${n};`),
+      '}',
+    ].join('\n'),
+    profile,
+  );
+  strictEqual(
+    tail.pop(),
+    `export type { Globals, ${names('type:').join(', ')} };`,
+    profile,
+  );
+  return tail;
+};
+
+const nameOf = (s: Node) =>
+  'name' in s ? (s.name as Node | undefined)?.getText() : undefined;
+const signatures = (
+  statements: readonly Node[],
+  name: string,
+  node: boolean,
+) => {
+  const texts = statements
+    .filter((s) => nameOf(s) === name)
+    .map((s) => s.getText());
+  const hash = (values: string[]) => {
+    const digest = createHash('sha256');
+    for (const value of values) digest.update(value).update('\0');
+    return digest.digest('hex');
+  };
+  const result = new Set([hash(texts)]);
+  if (node)
+    result.add(hash(texts.map((text) => text.replace(/^declare /, ''))));
+  return result;
+};
+const upstreamChange = (
+  evidence: Evidence,
+  file: string,
+  name: string,
+  before: readonly Node[],
+  after: readonly Node[],
+) => {
+  const { prefix } = evidence;
+  const node = prefix.startsWith('node/');
+  const path = file.replace(/\.d\.c?ts$/, '');
+  const profile = prefix + (prefix === 'web/' ? 'globals/' : '') + path;
+  const id = node ? `source:${path}#${name}` : `type:${name}`;
+  const a = evidence.before[profile]?.[id],
+    b = evidence.after[profile]?.[id];
+  if (
+    !a ||
+    !b ||
+    a.status === 'excluded' ||
+    a.status !== b.status ||
+    a.signature === b.signature ||
+    !signatures(before, name, node).has(a.signature) ||
+    !signatures(after, name, node).has(b.signature)
+  )
+    return false;
+  evidence.changes.add(`${profile}#${name}`);
+  return true;
+};
+
 // Keep the baseline and candidate in the same checker. TypeScript's structural
 // assignability alone misses overload order, readonly and optionality changes.
-export const compareDeclarations = (previous: string, current: string) => {
+export const compareDeclarations = (
+  previous: string,
+  current: string,
+  evidence?: Evidence,
+) => {
   const files = (dir: string) =>
     readdirSync(dir, { recursive: true, encoding: 'utf8' })
       .filter((name) => /\.d\.c?ts$/.test(name))
@@ -165,6 +285,31 @@ export const compareDeclarations = (previous: string, current: string) => {
     if (readFileSync(a).equals(readFileSync(b))) continue;
     const before = program.getSourceFile(a)!.statements,
       after = program.getSourceFile(b)!.statements;
+    const ambient =
+      evidence?.prefix === 'web/' && file !== 'environment.d.ts'
+        ? `web/globals/${file.replace(/\.d\.ts$/, '')}`
+        : evidence?.prefix === 'workerd/' && file === 'globals.d.ts'
+          ? 'workerd/globals'
+          : undefined;
+    if (evidence && ambient) {
+      const left = evidence.before[ambient],
+        right = evidence.after[ambient];
+      ok(left && right, `Missing coverage for ${ambient}`);
+      deepStrictEqual(
+        ambientContract(before, ambient, left),
+        ambientContract(after, ambient, right),
+        `Facade changed: ${ambient}`,
+      );
+      for (const [id, item] of Object.entries(left)) {
+        const current = right[id];
+        if (!current || item.status !== current.status)
+          issues.push(`${ambient}#${id}`);
+        else if (item.signature !== current.signature)
+          evidence.changes.add(`${ambient}#${id}`);
+      }
+      added ||= Object.keys(right).some((id) => !left[id]);
+      continue;
+    }
     const remaining = new Set(after);
     const exact = new Map<string, (typeof after)[number][]>();
     for (const s of after) {
@@ -232,7 +377,24 @@ export const compareDeclarations = (previous: string, current: string) => {
           }
         }
       }
-      issues.push(`${file}:${s.getStart()} changed declaration`);
+      const name = nameOf(s);
+      if (
+        evidence &&
+        name &&
+        corresponding &&
+        remaining.has(corresponding) &&
+        corresponding.getStart() > last &&
+        corresponding.kind === s.kind &&
+        nameOf(corresponding) === name &&
+        upstreamChange(evidence, file, name, before, after)
+      ) {
+        remaining.delete(corresponding);
+        last = corresponding.getStart();
+        continue;
+      }
+      issues.push(
+        `${file}:${s.getStart()} changed declaration ${s.getText().split('\n')[0]?.slice(0, 100)}`,
+      );
     }
     const original = exportsOf(a),
       candidate = exportsOf(b);

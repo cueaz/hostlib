@@ -45,9 +45,45 @@ const releases = async (name: string) => {
     { signal: AbortSignal.timeout(60000) },
   );
   if (!res.ok) throw new Error(`${name} registry error ${res.status}`);
-  const versions = candidates((await res.json()) as Metadata);
+  const data = (await res.json()) as Metadata;
+  const versions = candidates(data);
+  const latest = data['dist-tags'].latest;
+  if (versions[0] !== latest)
+    console.log(
+      name,
+      'latest',
+      latest,
+      'published',
+      data.time[latest],
+      'eligible',
+      versions[0],
+    );
   if (!versions.length) throw new Error(`No eligible release: ${name}`);
   return versions;
+};
+type GeneratorLock = { packages: Record<string, { version?: string }> };
+// WebIDL is filtered by BCD and the generator's own overrides. Updating
+// either side independently can produce dangling references or remove APIs.
+export const webVersion = (
+  name: string,
+  versions: string[],
+  lock: GeneratorLock,
+) => {
+  if (!versions.length) throw new Error(`No eligible release: ${name}`);
+  if (!['@webref/idl', '@mdn/browser-compat-data'].includes(name))
+    return versions[0]!;
+  const version = lock.packages[`node_modules/${name}`]?.version;
+  if (!version || !versions.includes(version))
+    throw new Error(`Ineligible DOM generator input: ${name}@${version}`);
+  if (version !== versions[0])
+    console.log(
+      name,
+      'generator lock',
+      version,
+      'registry candidate',
+      versions[0],
+    );
+  return version;
 };
 export const paired = (runtime: string[], types: string[]) => {
   const index = new Map(
@@ -103,12 +139,17 @@ export const update = async (
   const original = readFileSync(catalog, 'utf8');
   const content = original.split('\n');
   const row = (key: string) => catalogRow(content, key);
-  const pin = (name: string, value: string) => {
+  const pin = (name: string, value: string, coupled = false) => {
     const index = row(name),
       line = content[index]!;
     const before = line.slice(line.indexOf(': ') + 2);
     const old = before.split('@').at(-1)!;
+    if (coupled && compare(value, old) < 0)
+      throw new Error(
+        `Refusing upstream regression: ${name} ${old} -> ${value}`,
+      );
     if (compare(value, old) <= 0) return;
+    console.log(name, old, '->', value);
     content[index] = line.slice(0, -old.length) + value;
   };
   if (host === 'web') {
@@ -133,20 +174,28 @@ export const update = async (
     )
       throw new Error('Missing mature DOM generator revision');
     const revision = candidate.sha;
+    const lockResponse = await fetch(
+      `https://raw.githubusercontent.com/microsoft/TypeScript-DOM-lib-generator/${revision}/package-lock.json`,
+      { signal: AbortSignal.timeout(30000), redirect: 'error' },
+    );
+    if (!lockResponse.ok)
+      throw new Error(`DOM lock HTTP ${lockResponse.status}`);
+    const lock = (await lockResponse.json()) as GeneratorLock;
     const index = row(generator);
     content[index] = content[index]!.replace(/[a-f0-9]{40}$/, revision);
     for (const name of Object.keys(
       read('tools/dom/package.json').devDependencies,
     )) {
       if (name === generator) continue;
-      pin(name, (await lookup(name))[0]!);
+      pin(name, webVersion(name, await lookup(name), lock), true);
     }
   } else if (host === 'workerd') {
     const values = paired(
       await lookup('workerd'),
       await lookup('@cloudflare/workers-types'),
     );
-    for (const [name, version] of Object.entries(values)) pin(name, version);
+    for (const [name, version] of Object.entries(values))
+      pin(name, version, true);
   } else if (host === 'node') {
     const calendar = await schedule();
     const day = new Date().toISOString().slice(0, 10);
