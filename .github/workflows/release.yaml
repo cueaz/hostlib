@@ -47,20 +47,7 @@ jobs:
         if: steps.plan.outputs.plan != '[]'
         env:
           PLAN: ${{ steps.plan.outputs.plan }}
-        run: |
-          set -euo pipefail
-          ready=true
-          while read -r item; do
-            name=$(jq -r .name <<< "$item")
-            version=$(jq -r .version <<< "$item")
-            status=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 30 "https://registry.npmjs.org/$name/$version-rc.0")
-            case "$status" in
-              200) ;;
-              404) ready=false ;;
-              *) exit 1 ;;
-            esac
-          done < <(jq -c '.[] | select(.bootstrap)' <<< "$PLAN")
-          echo "ready=$ready" >> "$GITHUB_OUTPUT"
+        run: node tools/release/prepare.ts ready
       - if: steps.ready.outputs.ready == 'true' || github.event_name == 'workflow_dispatch'
         env:
           HOSTLIB_CANDIDATES: ${{ runner.temp }}/candidates
@@ -68,30 +55,11 @@ jobs:
           READY: ${{ steps.ready.outputs.ready }}
           PLAN: ${{ steps.plan.outputs.plan }}
         run: |
-          set -euo pipefail
-          bash tools/release/workerd-license.sh
+          node tools/release/workerd-license.ts
           pnpm test
           pnpm test:pack
-          bash test/release.sh "$HOSTLIB_CANDIDATES"
-          if jq -e 'any(.[]; .bootstrap)' <<< "$PLAN" >/dev/null; then
-            node tools/release/bootstrap.ts "$HOSTLIB_CANDIDATES"
-            if [[ "$READY" == true ]]; then
-              while read -r item; do
-                key=$(jq -r .key <<< "$item")
-                name=$(jq -r .name <<< "$item")
-                version=$(jq -r .version <<< "$item")
-                curl -fsS --retry 3 --max-time 60 "https://registry.npmjs.org/$name/-/${name##*/}-$version-rc.0.tgz" -o "$RUNNER_TEMP/seed.tgz"
-                cmp "$HOSTLIB_CANDIDATES/bootstrap/$key.tgz" "$RUNNER_TEMP/seed.tgz"
-              done < <(jq -c '.[] | select(.bootstrap)' <<< "$PLAN")
-            fi
-          fi
-          git add -A
-          if [[ "$CHANGED" == true ]]; then
-            git diff --cached --binary > "$HOSTLIB_CANDIDATES/sync.patch"
-            test -s "$HOSTLIB_CANDIDATES/sync.patch"
-          else
-            git diff --cached --exit-code --stat
-          fi
+          node test/release.ts "$HOSTLIB_CANDIDATES"
+          node tools/release/prepare.ts stage
       - if: steps.ready.outputs.ready == 'true' || github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -128,6 +96,10 @@ jobs:
           name: candidates-${{ github.run_id }}-${{ github.run_attempt }}
           digest-mismatch: error
           path: ${{ runner.temp }}/candidates
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24.19.0'
+          package-manager-cache: false
       - id: commit
         env:
           GH_TOKEN: ${{ github.token }}
@@ -136,17 +108,7 @@ jobs:
           GIT_AUTHOR_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
           GIT_COMMITTER_NAME: github-actions[bot]
           GIT_COMMITTER_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
-        run: |
-          set -euo pipefail
-          [[ "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" == "$GITHUB_SHA" ]]
-          if [[ "$CHANGED" == true ]]; then
-            git show HEAD:tools/release/validate.sh > "$RUNNER_TEMP/validate.sh"
-            git apply --index "$RUNNER_TEMP/candidates/sync.patch"
-            bash "$RUNNER_TEMP/validate.sh"
-            git commit -m 'fix: synchronize verified host contracts'
-            git -c 'credential.helper=!f() { echo username=x-access-token; echo "password=$GH_TOKEN"; }; f' push origin HEAD:refs/heads/main
-          fi
-          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+        run: node tools/release/record.ts
 
   publish:
     needs: [prepare, record]
@@ -173,46 +135,15 @@ jobs:
           name: candidates-${{ github.run_id }}-${{ github.run_attempt }}
           digest-mismatch: error
           path: ${{ runner.temp }}/candidates
-      - working-directory: ${{ runner.temp }}/candidates
+      - name: Load trusted release entry point
         env:
           GH_TOKEN: ${{ github.token }}
+        run: gh api -H 'Accept:application/vnd.github.raw+json' "repos/$GITHUB_REPOSITORY/contents/tools/release/publish.ts?ref=$GITHUB_SHA" > "$RUNNER_TEMP/publish.mts"
+      - env:
+          GH_TOKEN: ${{ github.token }}
           SHA: ${{ needs.record.outputs.sha }}
-          MODE: publish
-          KEY: ${{ matrix.package.key }}
-          NAME: ${{ matrix.package.name }}
-          DIST_TAG: ${{ matrix.package.distTag }}
-          VERSION: ${{ matrix.package.version }}
-        run: |
-          set -euo pipefail
-          [[ "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" == "$SHA" ]]
-          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
-          case "$KEY" in
-            cli) [[ "$NAME" == hostlib && "$DIST_TAG" == latest ]] ;;
-            web|workerd|node) [[ "$NAME" == "@hostlib/$KEY" && "$DIST_TAG" == latest ]] ;;
-            *) [[ "$KEY" == "node${VERSION%%.*}" && "$DIST_TAG" == "node-${VERSION%%.*}" && "$NAME" == @hostlib/node ]] ;;
-          esac
-          archive="$KEY.tgz"
-          tar -xOf "$archive" package/package.json |
-            jq -e '.name == env.NAME and .version == env.VERSION and (has("scripts") | not) and
-              .publishConfig == {"access":"public"} and (.private != true) and
-              .repository.directory == (if env.KEY=="cli" then "apps/cli" elif (env.KEY|startswith("node")) then "packages/node" else "packages/" + env.KEY end) and
-              .repository.url == ("git+https://github.com/" + env.GITHUB_REPOSITORY + ".git")'
-          integrity="sha512-$(openssl dgst -sha512 -binary "$archive" | openssl base64 -A)"
-          base="https://registry.npmjs.org/$NAME"
-          nonce="$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
-          status=$(curl -sS --max-time 30 -o metadata.json -w '%{http_code}' "$base/$VERSION?check=$nonce")
-          if [[ "$status" == 404 ]]; then
-            [[ "$MODE" == publish ]] || { echo "Publish this initial version manually first." >&2; exit 1; }
-            pnpm publish "$archive" --no-git-checks --access public --tag "$DIST_TAG"
-            curl -fsS --max-time 30 --retry 9 --retry-max-time 600 --retry-all-errors \
-              -o metadata.json "$base/$VERSION?published=$nonce"
-          elif [[ "$status" != 200 ]]; then
-            exit 1
-          fi
-          jq -e --arg integrity "$integrity" '.dist.integrity == $integrity' metadata.json
-          curl -fsS --max-time 30 --retry 9 --retry-max-time 600 --retry-all-errors \
-            -o published.tgz "$base/-/${NAME##*/}-$VERSION.tgz"
-          cmp "$archive" published.tgz
+          ITEM: ${{ toJSON(matrix.package) }}
+        run: node "$RUNNER_TEMP/publish.mts" publish
 
   finalize:
     needs: [prepare, record, publish]
@@ -220,13 +151,16 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24.19.0'
+          package-manager-cache: false
+      - name: Load trusted release entry point
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -H 'Accept:application/vnd.github.raw+json' "repos/$GITHUB_REPOSITORY/contents/tools/release/publish.ts?ref=$GITHUB_SHA" > "$RUNNER_TEMP/publish.mts"
       - env:
           GH_TOKEN: ${{ github.token }}
           SHA: ${{ needs.record.outputs.sha }}
           PLAN: ${{ needs.prepare.outputs.plan }}
-        run: |
-          set -euo pipefail
-          while read -r tag; do
-            [[ "$tag" =~ ^(hostlib|node|web|workerd)-v[0-9]+\.[0-9]+\.[0-9]+$ ]]
-            gh api --method POST "repos/$GITHUB_REPOSITORY/releases" -f tag_name="$tag" -f target_commitish="$SHA" -f name="$tag" -F generate_release_notes=true
-          done < <(jq -r '.[].tag' <<< "$PLAN")
+        run: node "$RUNNER_TEMP/publish.mts" finalize

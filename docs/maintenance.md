@@ -155,7 +155,7 @@ on main. Keep explicit version edits for reviewed migrations.
 ## Licensing
 
 Keep the MIT banner on hostlib sources, tests and generated JavaScript.
-Place it after a shebang. Use comment lines in shell scripts.
+Place it after a shebang.
 Keep YAML, JSON, lockfiles and verbatim third-party texts free of added banners.
 
 Release adapted declarations under their source license, including hostlib's

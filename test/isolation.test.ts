@@ -31,13 +31,11 @@ it('marks maintained sources after any shebang', () => {
     ...files('test'),
     ...files('tools/generator'),
     'tools/dom/generate.ts',
-    'tools/generated.sh',
+    'tools/generated.ts',
   ];
   for (const file of sources) {
-    if (!/\.(?:[cm]?[jt]s|sh)$/.test(file)) continue;
-    const expected = file.endsWith('.sh')
-      ? '# Copyright 2026-present cueaz\n# SPDX-License-Identifier: MIT'
-      : banner();
+    if (!/\.[cm]?[jt]s$/.test(file)) continue;
+    const expected = banner();
     const text = readFileSync(file, 'utf8').replace(/^#!.*\n/, '');
     expect(text.startsWith(expected), file).toBe(true);
   }

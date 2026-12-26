@@ -33,16 +33,4 @@ jobs:
           path: ${{ runner.temp }}/candidates
       - env:
           MAJOR: ${{ matrix.major }}
-        run: |
-          set -euo pipefail
-          cd "$RUNNER_TEMP/candidates"
-          archive="node$MAJOR.tgz"
-          [[ -f "$archive" ]] || archive=node.tgz
-          mkdir -p node_modules/@hostlib/node
-          tar -xzf "$archive" --strip-components=1 -C node_modules/@hostlib/node
-          jq -e '.version|startswith(env.MAJOR + ".")' node_modules/@hostlib/node/package.json
-          cp "$GITHUB_WORKSPACE/test/node-runtime.ts" .
-          echo '{"type":"module"}' > package.json
-          flags=()
-          if [[ "$MAJOR" == 26 ]]; then flags=(--experimental-ffi --experimental-stream-iter --experimental-vfs); fi
-          node "${flags[@]}" node-runtime.ts
+        run: node test/runtime.ts

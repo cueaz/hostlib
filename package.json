@@ -10,10 +10,10 @@
     "build": "node tools/generator/index.ts",
     "check": "pnpm run build && tsc -b && biome check",
     "format": "biome check --write",
-    "test": "pnpm run check && vitest run && bash test/generated.sh && bash test/sync.sh",
+    "test": "pnpm run check && vitest run",
     "test:pack": "node test/pack.ts",
     "hostlib": "node apps/cli/dist/bin.js",
-    "check:generated": "pnpm build && bash tools/generated.sh check"
+    "check:generated": "pnpm build && node tools/generated.ts check"
   },
   "devDependencies": {
     "@biomejs/biome": "catalog:",

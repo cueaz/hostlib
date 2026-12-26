@@ -50,12 +50,17 @@ The compiler compares the previous and candidate declarations. An uncertain
 change fails closed. Inspect the failing run and submit a reviewed migration
 when a change cannot be classified safely.
 
-Read-only jobs build, pack, install and test the candidates. A separate job
-validates the patch and commits it only if main is unchanged. The OIDC job
-receives the tested archives without checking out the project. It checks
-metadata, publishes missing versions and verifies SHA-512 and the downloaded
-bytes. GitHub releases follow successful verification. One workflow runs at
-a time. A rejected push is retried from the new head on a later run.
+Read-only jobs build, pack, install and test the candidates. The record job
+applies the patch only to the Git index. It validates the staged objects
+from the original checkout and pushes a fast-forward commit.
+
+The publish and finalize jobs fetch the standalone TypeScript entry point
+at the workflow commit over the GitHub API. They run it outside the
+candidate directory without checking out the project. Only the publish
+job receives OIDC permission. It checks archive metadata, publishes
+missing versions and verifies SHA-512 and the downloaded bytes. GitHub
+releases follow successful verification. One workflow runs at a time.
+A rejected push is retried from the new head on a later run.
 
 ## Maintainer changes
 
@@ -88,5 +93,5 @@ Use `retry` for versions already recorded in the repository.
 ## Rehearsal
 
 Run `HOSTLIB_CANDIDATES=dist/artifacts pnpm test:pack`, followed by
-`bash test/release.sh dist/artifacts`. The latter executes the publishing
+`node test/release.ts dist/artifacts`. The latter executes the publishing
 step against local registry and GitHub fixtures without network writes.

@@ -22,24 +22,18 @@ jobs:
           node-version-file: .node-version
           cache: pnpm
       - run: pnpm install --ignore-scripts --frozen-lockfile
-      - run: bash tools/release/workerd-license.sh
+      - run: node tools/release/workerd-license.ts
       - run: pnpm test
-      - run: bash tools/generated.sh check
+      - run: node tools/generated.ts check
       - name: Compare API snapshots
         if: github.event_name == 'pull_request'
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
-        run: |
-          if git cat-file -e "$BASE:apps/cli/dist/coverage.json"; then
-            git show "$BASE:apps/cli/dist/coverage.json" > "$RUNNER_TEMP/base.json"
-            node tools/release/compare.ts "$RUNNER_TEMP/base.json" > "$RUNNER_TEMP/api.json"
-            cat "$RUNNER_TEMP/api.json"
-            jq -r 'to_entries[] | "\(.key) → \(.value | length)  "' "$RUNNER_TEMP/api.json" >> "$GITHUB_STEP_SUMMARY"
-          fi
+        run: node tools/release/compare.ts --base
       - run: pnpm test:pack
         env:
           HOSTLIB_CANDIDATES: ${{ runner.temp }}/candidates
-      - run: bash test/release.sh "$RUNNER_TEMP/candidates"
+      - run: node test/release.ts "$RUNNER_TEMP/candidates"
       - run: node tools/release/bootstrap.ts "$RUNNER_TEMP/candidates"
       - id: targets
         run: node tools/release/run.ts verify
