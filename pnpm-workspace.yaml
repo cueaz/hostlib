@@ -12,7 +12,6 @@ catalog:
   '@tsconfig/bases': 1.0.31
   '@types/node': 26.6.11
   typescript: 7.1.2
-  vitest: 5.1.2
 
   '@typescript/dom-lib-generator': https://codeload.github.com/microsoft/TypeScript-DOM-lib-generator/tar.gz/45f02a64c57643ab8eb0465d6fa2dde68a8903d0
   '@mdn/browser-compat-data': 8.1.8
@@ -26,6 +25,14 @@ catalog:
   'webidl2': 24.5.0
 
 catalogMode: strict
+minimumReleaseAge: 2880
+minimumReleaseAgeStrict: true
+minimumReleaseAgeIgnoreMissingTime: false
+trustPolicy: no-downgrade
+# Node 22 uses a declaration-only release predating undici's trusted publishing.
+trustPolicyExclude:
+  - undici-types@6.21.0
+blockExoticSubdeps: true
 
 allowBuilds:
   workerd: false

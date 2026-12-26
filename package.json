@@ -7,11 +7,13 @@
     "node": ">=24.11.0"
   },
   "scripts": {
-    "build": "node tools/generator/index.ts",
+    "build": "node tools/offline.ts tools/generator/index.ts",
     "check": "pnpm run build && tsc -b && biome check",
     "format": "biome check --write",
-    "test": "pnpm run check && vitest run",
-    "test:pack": "node test/pack.ts",
+    "test": "pnpm run check && pnpm test:unit",
+    "test:unit": "node tools/offline.ts --test --test-timeout=30000 --test-concurrency=4 \"test/*.test.ts\"",
+    "test:watch": "node --test --watch --test-timeout=30000 --test-concurrency=4 \"test/*.test.ts\"",
+    "test:pack": "node tools/offline.ts test/pack.ts",
     "hostlib": "node apps/cli/dist/bin.js",
     "check:generated": "pnpm build && node tools/generated.ts check"
   },
@@ -23,7 +25,6 @@
     "node24": "catalog:",
     "@types/node": "catalog:",
     "typescript": "catalog:",
-    "vitest": "catalog:",
     "workerd": "catalog:",
     "@hostlib/node": "workspace:*",
     "@hostlib/web": "workspace:*",

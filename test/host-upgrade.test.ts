@@ -4,8 +4,9 @@
  * SPDX-License-Identifier: MIT
  */
 
+import assert from 'node:assert/strict';
+import { it } from 'node:test';
 import { API } from 'typescript/sync';
-import { expect, it } from 'vitest';
 import { registerDedicatedWorker } from '../tools/dom/generate.ts';
 import { readWorkers } from '../tools/generator/workerd.ts';
 
@@ -19,11 +20,12 @@ it('preserves upstream worker options across formatting and ordering changes', (
     });
   }`;
   const output = registerDedicatedWorker(api, source);
-  expect(output).toContain('["DedicatedWorker", "Worker"]');
-  expect(output).toContain("['SharedWorker', 'Worker']");
-  expect(output.match(/futureOption: true/g)).toHaveLength(2);
-  expect(registerDedicatedWorker(api, output)).toBe(output);
-  expect(() => registerDedicatedWorker(api, 'emitChanged();')).toThrow(
+  assert.ok(output.includes('["DedicatedWorker", "Worker"]'));
+  assert.ok(output.includes("['SharedWorker', 'Worker']"));
+  assert.strictEqual(output.match(/futureOption: true/g)?.length, 2);
+  assert.strictEqual(registerDedicatedWorker(api, output), output);
+  assert.throws(
+    () => registerDedicatedWorker(api, 'emitChanged();'),
     /registration/,
   );
 });
@@ -39,23 +41,30 @@ declare namespace FutureWorkers {
 }
 `;
   const result = readWorkers(api, source);
-  expect(result.namespace).toBe('FutureWorkers');
-  expect([...result.types]).toEqual([
-    'export type Pipeline<T> = Workers.Pipeline<T>;',
-  ]);
-  expect([...result.native]).toEqual(['connect']);
-  expect(result.isolated).not.toContain('declare module');
-  expect(result.isolated.split('\n')).toHaveLength(source.split('\n').length);
-  expect(() =>
-    readWorkers(api, source.replace('export =', 'export default')),
-  ).toThrow(/export assignment/);
-  expect(() =>
-    readWorkers(
-      api,
-      source.replace(
-        'export function connect():Pipeline<string>;',
-        'export enum Mode { First }',
+  assert.strictEqual(result.namespace, 'FutureWorkers');
+  assert.deepStrictEqual(
+    [...result.types],
+    ['export type Pipeline<T> = Workers.Pipeline<T>;'],
+  );
+  assert.deepStrictEqual([...result.native], ['connect']);
+  assert.ok(!result.isolated.includes('declare module'));
+  assert.strictEqual(
+    result.isolated.split('\n')?.length,
+    source.split('\n').length,
+  );
+  assert.throws(
+    () => readWorkers(api, source.replace('export =', 'export default')),
+    /export assignment/,
+  );
+  assert.throws(
+    () =>
+      readWorkers(
+        api,
+        source.replace(
+          'export function connect():Pipeline<string>;',
+          'export enum Mode { First }',
+        ),
       ),
-    ),
-  ).toThrow(/Unsupported/);
+    /Unsupported/,
+  );
 });

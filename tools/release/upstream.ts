@@ -4,7 +4,6 @@
  * SPDX-License-Identifier: MIT
  */
 
-import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 
 export const read = (path: string) => JSON.parse(readFileSync(path, 'utf8'));
@@ -20,6 +19,7 @@ export const compare = (a: string, b: string) => {
     [i = 0, j = 0, k = 0] = b.split('.').map(Number);
   return x - i || y - j || z - k;
 };
+const minimumAge = 48 * 3600_000;
 type Metadata = {
   versions: Record<string, { deprecated?: string }>;
   time: Record<string, string>;
@@ -35,7 +35,7 @@ export const candidates = (data: Metadata, now = Date.now()) => {
         stable.test(v) &&
         compare(v, latest) <= 0 &&
         !data.versions[v]?.deprecated &&
-        Date.parse(data.time[v] ?? '') <= now - 48 * 3600_000,
+        Date.parse(data.time[v] ?? '') <= now - minimumAge,
     )
     .sort((a, b) => compare(b, a));
 };
@@ -64,12 +64,13 @@ export const paired = (runtime: string[], types: string[]) => {
 // Only the flat, pinned default catalog is managed. The same key can occur
 // in other pnpm sections, including allowBuilds.
 export const catalogRow = (content: readonly string[], name: string) => {
-  const prefix = `  ${name.includes('@') ? `'${name}'` : name}: `;
+  const labels = new Set([name, `'${name}'`, `"${name}"`]);
   let within = false;
   const matches: number[] = [];
   for (const [i, line] of content.entries()) {
     if (/^[^\s#]/.test(line)) within = line.trimEnd() === 'catalog:';
-    if (within && line.startsWith(prefix)) matches.push(i);
+    const label = /^ {2}(\S+): /.exec(line)?.[1];
+    if (within && label && labels.has(label)) matches.push(i);
   }
   if (matches.length !== 1)
     throw new Error(`Expected one catalog entry for ${name}`);
@@ -112,17 +113,26 @@ export const update = async (
   };
   if (host === 'web') {
     const generator = '@typescript/dom-lib-generator';
-    const revision = execFileSync(
-      'git',
-      [
-        'ls-remote',
-        'https://github.com/microsoft/TypeScript-DOM-lib-generator.git',
-        'refs/heads/main',
-      ],
-      { encoding: 'utf8' },
-    ).split(/\s/)[0]!;
-    if (!/^[a-f0-9]{40}$/.test(revision))
-      throw new Error('Missing generator commit');
+    const cutoff = Date.now() - minimumAge;
+    const url = new URL(
+      'https://api.github.com/repos/microsoft/TypeScript-DOM-lib-generator/commits',
+    );
+    url.searchParams.set('sha', 'main');
+    url.searchParams.set('until', new Date(cutoff).toISOString());
+    url.searchParams.set('per_page', '1');
+    const response = await fetch(url, { signal: AbortSignal.timeout(30000) });
+    if (!response.ok) throw new Error(`DOM revision HTTP ${response.status}`);
+    const [candidate] = (await response.json()) as {
+      sha: string;
+      commit: { committer: { date: string } };
+    }[];
+    if (
+      !candidate ||
+      !/^[a-f0-9]{40}$/.test(candidate.sha) ||
+      !(Date.parse(candidate.commit.committer.date) <= cutoff)
+    )
+      throw new Error('Missing mature DOM generator revision');
+    const revision = candidate.sha;
     const index = row(generator);
     content[index] = content[index]!.replace(/[a-f0-9]{40}$/, revision);
     for (const name of Object.keys(

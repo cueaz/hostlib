@@ -6,11 +6,13 @@
 
 import { mkdtempDisposableSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { it } from 'node:test';
 import { API } from 'typescript/sync';
-import { it } from 'vitest';
 import { options, validate } from '../tools/generator/program.ts';
 
-it('selects the consumer ES library without inheriting ambient host names', () => {
+it('selects the consumer ES library without inheriting ambient host names', {
+  timeout: 60000,
+}, () => {
   using api = new API();
   using dir = mkdtempDisposableSync(join(process.cwd(), '.globals-'));
   for (const lib of [
@@ -87,9 +89,11 @@ worker.globalThis.projectOnly;
     types: ['node'],
   });
   validate(program);
-}, 60000);
+});
 
-it('projects the entire standard value surface for each ES edition', () => {
+it('projects the entire standard value surface for each ES edition', {
+  timeout: 60000,
+}, () => {
   using api = new API();
   using dir = mkdtempDisposableSync(join(process.cwd(), '.globals-'));
   const root = join(dir.path, 'surface.mts');
@@ -113,4 +117,4 @@ type Reverse = Assert<Expected extends ES ? true : false>;
     using program = api.createProgram([root], { ...options, lib: [lib] });
     validate(program);
   }
-}, 60000);
+});

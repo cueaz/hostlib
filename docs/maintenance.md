@@ -29,6 +29,53 @@ compiler configurations, and executes the CLI and native entry points.
 The browser tests check the ESM binding against the current realm. They do
 not establish browser support across engines or versions.
 
+## Run focused tests
+
+Use `pnpm test:unit` to run all test files without rebuilding or
+`pnpm test:watch` to watch them. Node runs up to four files concurrently
+and gives each test 30 seconds unless it declares a different timeout.
+
+```sh
+node --test test/supply.test.ts
+node --test --test-name-pattern="declaration graph" test/generator.test.ts
+node --test --test-rerun-failures=node_modules/.last-failures "test/*.test.ts"
+```
+
+Repeat the last command to rerun failures. Use `pnpm test` for the full
+build, type check, lint and test run. Native TypeScript execution strips
+types, so a focused run alone does not type-check the project.
+
+## Supply chain checks
+
+The workspace requires a 48-hour minimum age and rejects trust downgrades.
+The sole exception, `undici-types@6.21.0`, comes from the Node 22 line
+and predates trusted publishing. Its exact SHA-512 is checked separately.
+Remove the exception and digest together once that line stops using it.
+Installation scripts are disabled in CI. The workerd hook is inventoried
+but never enabled.
+
+Run `BASE=$(git rev-parse HEAD) node tools/supply.ts` after updating the
+lockfile. The check reports changes across all locked platforms and scans
+the installed dependency graph on the current platform for lifecycle
+scripts and native files. Review the upstream package before changing
+the allowlist. Run `node tools/actions.ts` to check external action pins
+against their upstream release tags. Use the canonical one-line format
+`uses: owner/repo@<full SHA> # vX.Y.Z`.
+
+The DOM generator runs with a temporary copy of its dependency closure,
+a minimal environment and Node permissions scoped to that directory.
+Only the generated directory is writable. On hosted Linux runners the
+build, unit tests and packaging run in a separate network namespace with
+no external interfaces. A privileged launcher creates the namespace and
+drops to the runner UID and GID before executing Node. Installs and
+upstream queries stay outside. Local Node permissions alone do not
+provide a network sandbox.
+
+The candidates artifact includes `sha256.json` with input, installed
+package tree, generated file and tarball hashes. Package trees include
+platform binaries, so compare installed hashes on like platforms. This
+inventory is diagnostic and carries no independent signature.
+
 ## Source boundaries
 
 The registry in `tools/generator/hosts.ts` ties each package to its adapter

@@ -6,6 +6,7 @@
 
 import { deepStrictEqual, match } from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import { changes, inventory } from '../supply.ts';
 
 const git = (...args: string[]) =>
   execFileSync('git', args, { encoding: 'utf8' });
@@ -51,6 +52,11 @@ export const validateIndex = () => {
   }
   const before = (file: string) => git('show', `HEAD:${file}`);
   const after = (file: string) => git('show', `:${file}`);
+  if (fields.includes('pnpm-lock.yaml'))
+    changes(
+      inventory(before('pnpm-lock.yaml')),
+      inventory(after('pnpm-lock.yaml')),
+    );
   for (const file of manifests) {
     const original = JSON.parse(before(file));
     const candidate = JSON.parse(after(file));

@@ -4,12 +4,14 @@
  * SPDX-License-Identifier: MIT
  */
 
+import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { mkdtempDisposableSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { it } from 'node:test';
+import { isDeepStrictEqual } from 'node:util';
 import { API } from 'typescript/sync';
-import { expect, it } from 'vitest';
 import type { Inventory } from '../tools/generator/inventory.ts';
 import { auditWorker } from '../tools/generator/inventory.ts';
 import { options } from '../tools/generator/program.ts';
@@ -25,7 +27,8 @@ const read = (path: string) => JSON.parse(readFileSync(path, 'utf8'));
 const snapshot = 'apps/cli/dist/coverage.json';
 it('requires explicit review of every change to the standard exclusions', () => {
   const profiles: Record<string, Inventory> = read(snapshot).profiles;
-  expect(Object.keys(profiles).sort()).toEqual(
+  assert.deepStrictEqual(
+    Object.keys(profiles).sort(),
     Object.keys(read('apps/cli/dist/manifest.json')).sort(),
   );
   const exclusions: Record<string, string[]> = {};
@@ -33,13 +36,15 @@ it('requires explicit review of every change to the standard exclusions', () => 
     const missing = Object.keys(items)
       .filter((k) => items[k]!.status === 'excluded')
       .sort();
-    for (const key of missing) expect(items[key]!.reason).toBeTruthy();
+    for (const key of missing) assert.ok(items[key]!.reason);
     if (missing.length) exclusions[path] = missing;
   }
-  expect(exclusions).toEqual(read('tools/contracts/exclusions.json'));
+  assert.deepStrictEqual(exclusions, read('tools/contracts/exclusions.json'));
 });
 
-it('detects omitted worker bindings even when the transformed module is internally consistent', () => {
+it('detects omitted worker bindings even when the transformed module is internally consistent', {
+  timeout: 30000,
+}, () => {
   using api = new API();
   const entries = projectWorkerd(api).slice(1);
   using tmp = mkdtempDisposableSync(join(tmpdir(), 'worker-source-'));
@@ -50,17 +55,17 @@ it('detects omitted worker bindings even when the transformed module is internal
     .surface.exports;
   const socket = entries.find((e) => e.native === 'cloudflare:sockets')!;
   socket.surface.exports = [];
-  expect(() => auditWorker(program, entries, workers)).toThrow(
-    /sockets values/,
+  assert.throws(() => auditWorker(program, entries, workers), /sockets values/);
+  assert.throws(
+    () =>
+      auditWorker(
+        program,
+        entries.filter((e) => e !== socket),
+        workers,
+      ),
+    /Missing worker module/,
   );
-  expect(() =>
-    auditWorker(
-      program,
-      entries.filter((e) => e !== socket),
-      workers,
-    ),
-  ).toThrow(/Missing worker module/);
-}, 30000);
+});
 
 it('rejects invalid dates, flag injection, and mixed experimental profiles', () => {
   for (const config of [
@@ -69,7 +74,7 @@ it('rejects invalid dates, flag injection, and mixed experimental profiles', () 
     { ...standard, compatibilityFlags: ['flag', 'flag'] },
     { ...standard, experimental: true, compatibilityFlags: ['nodejs_compat'] },
   ]) {
-    expect(() => validateProfile(config)).toThrow();
+    assert.throws(() => validateProfile(config));
   }
 });
 
@@ -87,13 +92,17 @@ it('discovers a new Web flavor and rejects an ambiguous scope', () => {
     writeFileSync(join(dir.path, `${name}.generated.d.ts`), '');
   const path = join(dir.path, 'futureworker.generated.d.ts');
   writeFileSync(path, 'interface FutureWorkerGlobalScope {}');
-  expect(discoverProfiles(api, dir.path)).toContainEqual({
-    file: 'futureworker.generated.d.ts',
-    name: 'future-worker',
-    scope: 'FutureWorkerGlobalScope',
-  });
+  assert.ok(
+    discoverProfiles(api, dir.path).some((item) =>
+      isDeepStrictEqual(item, {
+        file: 'futureworker.generated.d.ts',
+        name: 'future-worker',
+        scope: 'FutureWorkerGlobalScope',
+      }),
+    ),
+  );
   writeFileSync(path, 'interface Unrelated {}');
-  expect(() => discoverProfiles(api, dir.path)).toThrow(/Review global scope/);
+  assert.throws(() => discoverProfiles(api, dir.path), /Review global scope/);
 });
 
 it('compares overload signatures, additions, removals and exclusions while ignoring line shifts', () => {
@@ -112,11 +121,11 @@ it('compares overload signatures, additions, removals and exclusions while ignor
       encoding: 'utf8',
     }),
   );
-  expect(result.added).toEqual(['node/fs/promises#value:writeFile']);
-  expect(result.removed).toEqual([
+  assert.deepStrictEqual(result.added, ['node/fs/promises#value:writeFile']);
+  assert.deepStrictEqual(result.removed, [
     'node/fs/promises#value:removed',
     'workerd/globals#global:onmessage',
   ]);
-  expect(result.changed).toEqual(['node/fs/promises#value:readFile']);
-  expect(result.exclusions).toHaveLength(1);
+  assert.deepStrictEqual(result.changed, ['node/fs/promises#value:readFile']);
+  assert.strictEqual(result.exclusions?.length, 1);
 });

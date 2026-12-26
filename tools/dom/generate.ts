@@ -4,13 +4,8 @@
  * SPDX-License-Identifier: MIT
  */
 
-import { execFileSync } from 'node:child_process';
-import {
-  cpSync,
-  mkdtempDisposableSync,
-  readFileSync,
-  writeFileSync,
-} from 'node:fs';
+import { mkdtempDisposableSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Node } from 'typescript/ast';
@@ -25,6 +20,7 @@ import {
   isStringLiteral,
 } from 'typescript/ast/is';
 import type { API } from 'typescript/sync';
+import { copyTree, runDom, stageModules } from './sandbox.ts';
 
 export const upstream = fileURLToPath(
   new URL('./node_modules/@typescript/dom-lib-generator/', import.meta.url),
@@ -96,17 +92,21 @@ export const registerDedicatedWorker = (api: API, source: string) => {
 };
 
 export const generateDom = (api: API) => {
-  const build = mkdtempDisposableSync(join(local, '.build-'));
+  const build = mkdtempDisposableSync(join(tmpdir(), 'hostlib-dom-'));
   try {
     for (const dir of ['src', 'inputfiles'])
-      cpSync(join(upstream, dir), join(build.path, dir), { recursive: true });
+      copyTree(join(upstream, dir), join(build.path, dir));
+    stageModules(
+      build.path,
+      local,
+      Object.keys(webInputs()).filter(
+        (name) => name !== '@typescript/dom-lib-generator',
+      ),
+    );
     const script = join(build.path, 'src/build.ts');
     const source = readFileSync(script, 'utf8');
     writeFileSync(script, registerDedicatedWorker(api, source));
-    execFileSync(process.execPath, [script], {
-      cwd: build.path,
-      stdio: 'inherit',
-    });
+    runDom(build.path);
     return build;
   } catch (error) {
     build.remove();

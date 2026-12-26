@@ -64,6 +64,7 @@ writeFileSync(file, catalog.join('\n'));
 const run = (...args: string[]) =>
   execFileSync('pnpm', args, { cwd, stdio: 'inherit' });
 run('install', '--ignore-scripts', '--no-frozen-lockfile');
+execFileSync(process.execPath, ['tools/supply.ts'], { cwd, stdio: 'inherit' });
 run('build');
 const metadata = JSON.parse(
   readFileSync(

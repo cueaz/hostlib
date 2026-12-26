@@ -5,6 +5,8 @@ on:
     branches: [main]
 permissions:
   contents: read
+env:
+  HOSTLIB_ISOLATE: '1'
 jobs:
   verify:
     outputs:
@@ -14,14 +16,18 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: ${{ github.event_name == 'pull_request' && '0' || '1' }}
+          fetch-depth: 0
           persist-credentials: false
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .node-version
           cache: pnpm
+      - run: node tools/actions.ts
       - run: pnpm install --ignore-scripts --frozen-lockfile
+      - run: node tools/supply.ts
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
       - run: node tools/release/workerd-license.ts
       - run: pnpm test
       - run: node tools/generated.ts check
@@ -35,6 +41,7 @@ jobs:
           HOSTLIB_CANDIDATES: ${{ runner.temp }}/candidates
       - run: node test/release.ts "$RUNNER_TEMP/candidates"
       - run: node tools/release/bootstrap.ts "$RUNNER_TEMP/candidates"
+      - run: node tools/supply.ts evidence "$RUNNER_TEMP/candidates"
       - id: targets
         run: node tools/release/run.ts verify
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

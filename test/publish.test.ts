@@ -4,14 +4,17 @@
  * SPDX-License-Identifier: MIT
  */
 
+import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempDisposableSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { expect, it } from 'vitest';
+import { it } from 'node:test';
 import { rehearse } from './release.ts';
 
-it('checks the publication boundary before writing to the registry', async () => {
+it('checks the publication boundary before writing to the registry', {
+  timeout: 30000,
+}, async () => {
   using dir = mkdtempDisposableSync(join(tmpdir(), 'hostlib-publish-'));
   const cwd = dir.path;
   mkdirSync(join(cwd, 'package'));
@@ -41,6 +44,6 @@ it('checks the publication boundary before writing to the registry', async () =>
     { version: '22.0.0' },
   ]) {
     pack(extra);
-    await expect(rehearse(cwd, 'node24')).rejects.toThrow();
+    await assert.rejects(rehearse(cwd, 'node24'));
   }
-}, 30000);
+});

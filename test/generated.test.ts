@@ -4,10 +4,13 @@
  * SPDX-License-Identifier: MIT
  */
 
-import { expect, it } from 'vitest';
+import assert from 'node:assert/strict';
+import { it } from 'node:test';
 import { repository } from './repository.ts';
 
-it('reports generated drift and commits only generated files once', () => {
+it('reports generated drift and commits only generated files once', {
+  timeout: 30000,
+}, () => {
   using repo = repository();
   const { git, write, run } = repo;
   const generated = (mode: string) => run('tools/generated.ts', mode);
@@ -29,16 +32,22 @@ it('reports generated drift and commits only generated files once', () => {
     'packages/node/lines/index',
   ]) {
     write(path, 'updated');
-    expect(() => generated('check')).toThrow(path);
+    assert.throws(
+      () => generated('check'),
+      (error: Error) => error.message.includes(path),
+    );
   }
   git('rm', '-q', 'packages/workerd/dist/index');
   write('packages/workerd/dist/replacement', 'replacement');
-  expect(() => generated('check')).toThrow('packages/workerd/dist/index');
+  assert.throws(
+    () => generated('check'),
+    (error: Error) => error.message.includes('packages/workerd/dist/index'),
+  );
   write('package.json', '{}');
   git('add', 'package.json');
   generated('commit');
   generated('check');
   generated('commit');
-  expect(git('diff', '--cached', '--name-only')).toBe('package.json');
-  expect(git('rev-list', '--count', 'HEAD')).toBe('2');
-}, 30000);
+  assert.strictEqual(git('diff', '--cached', '--name-only'), 'package.json');
+  assert.strictEqual(git('rev-list', '--count', 'HEAD'), '2');
+});

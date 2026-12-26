@@ -4,6 +4,7 @@
  * SPDX-License-Identifier: MIT
  */
 
+import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import {
   mkdirSync,
@@ -13,7 +14,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { expect, it } from 'vitest';
+import { it } from 'node:test';
 import {
   compareCoverage,
   compareDeclarations,
@@ -40,17 +41,21 @@ it('selects only mature stable versions and intersects runtime and type releases
       v === '25.0.0' ? '2026-01-09' : '2026-01-01',
     ]),
   );
-  expect(
+  assert.deepStrictEqual(
     candidates(
       { 'dist-tags': { latest: '25.0.0' }, versions, time },
       Date.parse('2026-01-10'),
     ),
-  ).toEqual(['24.10.0', '24.9.0']);
-  expect(paired(['1.20261219.1', '1.20261218.1'], ['5.20261218.1'])).toEqual({
-    workerd: '1.20261218.1',
-    '@cloudflare/workers-types': '5.20261218.1',
-  });
-  expect(() => paired(['1.20261219.1'], ['5.20261219.2'])).toThrow();
+    ['24.10.0', '24.9.0'],
+  );
+  assert.deepStrictEqual(
+    paired(['1.20261219.1', '1.20261218.1'], ['5.20261218.1']),
+    {
+      workerd: '1.20261218.1',
+      '@cloudflare/workers-types': '5.20261218.1',
+    },
+  );
+  assert.throws(() => paired(['1.20261219.1'], ['5.20261219.2']));
 });
 it('preserves the existing major and updates maintained majors independently', () => {
   using tmp = mkdtempDisposableSync(join(tmpdir(), 'hostlib-major-'));
@@ -76,37 +81,42 @@ it('preserves the existing major and updates maintained majors independently', (
     { cwd },
   );
   const text = readFileSync(join(cwd, 'pnpm-workspace.yaml'), 'utf8');
-  expect(text).toContain('node26: npm:@types/node@26.5.1');
-  expect(text).toContain('node24: npm:@types/node@24.2.0');
-  expect(text).toContain("'@types/node': 28.0.1");
-  expect(
+  assert.ok(text.includes('node26: npm:@types/node@26.5.1'));
+  assert.ok(text.includes('node24: npm:@types/node@24.2.0'));
+  assert.ok(text.includes("'@types/node': 28.0.1"));
+  assert.deepStrictEqual(
     JSON.parse(readFileSync(join(cwd, 'packages/node/versions.json'), 'utf8')),
-  ).toEqual({ '24': '24.2.3', '26': '26.3.1' });
+    { '24': '24.2.3', '26': '26.3.1' },
+  );
 });
 it('resumes incomplete batches without retagging maintenance releases as latest', () => {
   const first = pending(new Set());
-  expect(first.filter((p) => p.bootstrap)).toHaveLength(4);
-  expect(first.find((p) => p.key === 'node22')?.distTag).toBe('node-22');
+  assert.strictEqual(first.filter((p) => p.bootstrap)?.length, 4);
+  assert.strictEqual(first.find((p) => p.key === 'node22')?.distTag, 'node-22');
   const tags = new Set(first.map((p) => p.tag));
-  expect(pending(tags)).toEqual([]);
+  assert.deepStrictEqual(pending(tags), []);
   const main = first.find((p) => p.key === 'node')!;
   tags.delete(main.tag);
-  expect(pending(tags)).toEqual([{ ...main, bootstrap: false }]);
-  expect(bump('24.1.9', false)).toBe('24.1.10');
-  expect(bump('24.1.9', true)).toBe('24.2.0');
+  assert.deepStrictEqual(pending(tags), [{ ...main, bootstrap: false }]);
+  assert.strictEqual(bump('24.1.9', false), '24.1.10');
+  assert.strictEqual(bump('24.1.9', true), '24.2.0');
 });
 it('detects lost exports and unreviewed exclusions', () => {
   const item = { status: 'emitted', signature: 'x', lines: [1] } as const;
   const entry = { ...item, lines: [1] };
-  expect(compareCoverage({ a: { f: entry } }, { a: {} }).issues).toContain(
-    'a#f',
+  assert.ok(
+    compareCoverage({ a: { f: entry } }, { a: {} }).issues.includes('a#f'),
   );
-  expect(
-    compareCoverage({ a: {} }, { a: { g: { ...entry, status: 'excluded' } } })
-      .issues,
-  ).toContain('a#g');
+  assert.ok(
+    compareCoverage(
+      { a: {} },
+      { a: { g: { ...entry, status: 'excluded' } } },
+    ).issues.includes('a#g'),
+  );
 });
-it('checks changed declaration trees including overload order and optionality', () => {
+it('checks changed declaration trees including overload order and optionality', {
+  timeout: 30000,
+}, () => {
   using tmp = mkdtempDisposableSync(join(tmpdir(), 'hostlib-types-'));
   const [a, b] = ['old', 'next'].map((name) => join(tmp.path, name)) as [
     string,
@@ -121,13 +131,14 @@ it('checks changed declaration trees including overload order and optionality', 
     writeFileSync(join(b, 'index.d.ts'), text);
     return compareDeclarations(a, b);
   };
-  expect(compare(`/** new docs */${base}`)).toEqual({
+  assert.deepStrictEqual(compare(`/** new docs */${base}`), {
     issues: [],
     added: false,
   });
-  expect(
+  assert.deepStrictEqual(
     compare(base.replace('string; }', 'string; flag?: boolean; }')),
-  ).toEqual({ issues: [], added: true });
+    { issues: [], added: true },
+  );
   for (const text of [
     base.replace('string; }', 'string; flag: boolean; }'),
     base.replace('token:', 'readonly token:'),
@@ -135,17 +146,20 @@ it('checks changed declaration trees including overload order and optionality', 
     base.replace('a:string', 'a:string | number'),
     base.split('\n').reverse().join('\n'),
   ])
-    expect(compare(text).issues.length).toBeGreaterThan(0);
+    assert.ok(compare(text).issues.length > 0);
   const nested = 'export namespace N { function f(x:string): void; }';
   writeFileSync(join(a, 'index.d.ts'), nested);
-  expect(compare(nested.replace('x:string', 'x:string | number'))).toEqual({
-    issues: [],
-    added: true,
-  });
-  expect(
-    compare(nested.replace('x:string', 'x:string | any')).issues.length,
-  ).toBeGreaterThan(0);
-}, 30000);
+  assert.deepStrictEqual(
+    compare(nested.replace('x:string', 'x:string | number')),
+    {
+      issues: [],
+      added: true,
+    },
+  );
+  assert.ok(
+    compare(nested.replace('x:string', 'x:string | any')).issues.length > 0,
+  );
+});
 
 it('scopes dependency changes to exactly one catalog entry', () => {
   const input = [
@@ -156,18 +170,33 @@ it('scopes dependency changes to exactly one catalog entry', () => {
     'other:',
     '  workerd: false',
   ];
-  expect(catalogRow(input, 'workerd')).toBe(3);
-  expect(() => catalogRow(input.slice(0, 2), 'workerd')).toThrow();
-  expect(() => catalogRow([...input, ...input], 'workerd')).toThrow();
+  assert.strictEqual(catalogRow(input, 'workerd'), 3);
+  assert.throws(() =>
+    catalogRow(
+      ['catalog:', "  'workerd': 1.0.0", '  workerd: 1.0.1'],
+      'workerd',
+    ),
+  );
+  assert.throws(() => catalogRow(input.slice(0, 2), 'workerd'));
+  assert.throws(() => catalogRow([...input, ...input], 'workerd'));
+});
+
+it('resolves every pinned DOM input in the actual workspace catalog', () => {
+  const catalog = readFileSync('pnpm-workspace.yaml', 'utf8').split('\n');
+  const { devDependencies } = JSON.parse(
+    readFileSync('tools/dom/package.json', 'utf8'),
+  );
+  for (const name of Object.keys(devDependencies))
+    assert.ok(catalogRow(catalog, name) > 0, name);
 });
 
 it('aligns release lines and freezes retired inputs', () => {
-  expect(aligned('24.19.0', '24.19.6')).toBe('24.19.1');
-  expect(aligned('24.19.1', '24.20.5')).toBe('24.20.0');
-  expect(aligned('5.20261217.1', '5.20261218.2')).toBe('5.20261218.0');
-  expect(() => aligned('24.19.1', '24.18.5')).toThrow();
+  assert.strictEqual(aligned('24.19.0', '24.19.6'), '24.19.1');
+  assert.strictEqual(aligned('24.19.1', '24.20.5'), '24.20.0');
+  assert.strictEqual(aligned('5.20261217.1', '5.20261218.2'), '5.20261218.0');
+  assert.throws(() => aligned('24.19.1', '24.18.5'));
   const calendar = { v22: { start: '2024-04-24', end: '2027-04-30' } };
-  expect(supported(calendar, '22', '2027-04-30')).toBe(true);
-  expect(supported(calendar, '22', '2027-05-01')).toBe(false);
-  expect(() => supported(calendar, '28', '2027-05-01')).toThrow();
+  assert.strictEqual(supported(calendar, '22', '2027-04-30'), true);
+  assert.strictEqual(supported(calendar, '22', '2027-05-01'), false);
+  assert.throws(() => supported(calendar, '28', '2027-05-01'));
 });

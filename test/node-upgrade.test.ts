@@ -4,6 +4,7 @@
  * SPDX-License-Identifier: MIT
  */
 
+import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import {
   appendFileSync,
@@ -15,12 +16,14 @@ import {
   symlinkSync,
 } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { expect, it } from 'vitest';
+import { it } from 'node:test';
 import { node, undici } from '../tools/generator/node-source.ts';
 
 // Exercise the real generator in a separate workspace. Only the disposable
 // input package changes. No production registry or export map edits.
-it('discovers new nested built-ins and merged declarations after an upstream update', () => {
+it('discovers new nested built-ins and merged declarations after an upstream update', {
+  timeout: 30000,
+}, () => {
   using tmp = mkdtempDisposableSync(
     join(process.cwd(), 'packages/.stage-upgrade-'),
   );
@@ -33,7 +36,7 @@ it('discovers new nested built-ins and merged declarations after an upstream upd
   for (const file of [
     'package.json',
     'pnpm-workspace.yaml',
-    'tools/dom/generate.ts',
+    'tools/dependencies.ts',
     'packages/node/package.json',
     'packages/node/versions.json',
     'packages/node/README.md',
@@ -42,7 +45,11 @@ it('discovers new nested built-ins and merged declarations after an upstream upd
     'packages/workerd/package.json',
   ])
     copy(file);
-  cpSync('tools/generator', join(cwd, 'tools/generator'), { recursive: true });
+  for (const dir of ['tools/generator', 'tools/dom'])
+    cpSync(dir, join(cwd, dir), {
+      recursive: true,
+      filter: (path) => !path.endsWith('node_modules'),
+    });
   const modules = join(cwd, 'node_modules');
   const types = join(modules, '@types/node');
   cpSync(node.root, types, { recursive: true });
@@ -63,14 +70,20 @@ declare module "node:future/sub" {
   );
   execFileSync(process.execPath, ['tools/generator/index.ts', 'node'], { cwd });
   const output = join(cwd, 'packages/node/dist/future/sub');
-  expect(readFileSync(`${output}.js`, 'utf8')).toContain(
-    "export * from 'node:future/sub'",
+  assert.ok(
+    readFileSync(`${output}.js`, 'utf8').includes(
+      "export * from 'node:future/sub'",
+    ),
   );
   const declarations = readFileSync(`${output}.d.cts`, 'utf8');
-  expect(declarations.match(/export interface Options/g)).toHaveLength(2);
-  expect(declarations.match(/export declare function inspect/g)).toHaveLength(
+  assert.strictEqual(
+    declarations.match(/export interface Options/g)?.length,
     2,
   );
-  expect(declarations).toContain('signal: AbortSignal');
-  expect(declarations).toContain('handle: FileHandle');
-}, 30000);
+  assert.strictEqual(
+    declarations.match(/export declare function inspect/g)?.length,
+    2,
+  );
+  assert.ok(declarations.includes('signal: AbortSignal'));
+  assert.ok(declarations.includes('handle: FileHandle'));
+});

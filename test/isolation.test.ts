@@ -4,11 +4,12 @@
  * SPDX-License-Identifier: MIT
  */
 
+import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { resolve, sep } from 'node:path';
+import { it } from 'node:test';
 import { isExternalModule } from 'typescript/ast/utils';
 import { API, SymbolFlags } from 'typescript/sync';
-import { expect, it } from 'vitest';
 import { banner } from '../tools/generator/notices.ts';
 import { options, validate } from '../tools/generator/program.ts';
 
@@ -25,19 +26,21 @@ const outputs = [
 it('marks maintained sources after any shebang', () => {
   const sources = [
     '.pnpmfile.mjs',
-    'tools/matrix.ts',
+    ...readdirSync('tools')
+      .filter((name) => name.endsWith('.ts'))
+      .map((name) => `tools/${name}`),
     ...files('tools/release'),
     ...files('apps/cli/src'),
     ...files('test'),
     ...files('tools/generator'),
     'tools/dom/generate.ts',
-    'tools/generated.ts',
+    'tools/dom/sandbox.ts',
   ];
   for (const file of sources) {
     if (!/\.[cm]?[jt]s$/.test(file)) continue;
     const expected = banner();
     const text = readFileSync(file, 'utf8').replace(/^#!.*\n/, '');
-    expect(text.startsWith(expected), file).toBe(true);
+    assert.strictEqual(text.startsWith(expected), true, file);
   }
 });
 
@@ -45,12 +48,12 @@ it('keeps upstream notices and marks generated code consistently', () => {
   for (const file of outputs.filter((name) => /\.(?:js|cts|ts)$/.test(name))) {
     const text = readFileSync(file, 'utf8');
     if (file.endsWith('.js') || /environment\.d\.c?ts$/.test(file)) {
-      expect(text.startsWith(banner()), file).toBe(true);
+      assert.strictEqual(text.startsWith(banner()), true, file);
       continue;
     }
     const header = text.slice(0, text.indexOf('*/'));
-    expect(header, file).toContain(' * Adapted by hostlib from ');
-    expect(header, file).not.toContain('cueaz');
+    assert.ok(header.includes(' * Adapted by hostlib from '), file);
+    assert.ok(!header.includes('cueaz'), file);
     if (file.includes(`${sep}node${sep}`)) {
       const dependency = file.includes(`${sep}undici${sep}`)
         ? 'undici'
@@ -61,29 +64,36 @@ it('keeps upstream notices and marks generated code consistently', () => {
       const copyright = readFileSync(`packages/node/${notice}`, 'utf8').match(
         /Copyright .+/,
       )![0];
-      expect(header, file).toContain(copyright);
-      expect(header, file).toContain(`dist/LICENSES/${dependency}.txt`);
-      expect(header, file).toContain('SPDX-License-Identifier: MIT\n');
+      assert.ok(header.includes(copyright), file);
+      assert.ok(header.includes(`dist/LICENSES/${dependency}.txt`), file);
+      assert.ok(header.includes('SPDX-License-Identifier: MIT\n'), file);
     } else {
       const worker = file.includes(`${sep}workerd${sep}`);
       const name = worker ? 'workerd' : 'dom';
-      expect(header, file).toContain(
-        `See dist/LICENSES/${name}.txt in the package.`,
+      assert.ok(
+        header.includes(`See dist/LICENSES/${name}.txt in the package.`),
+        file,
       );
       if (worker) {
-        expect(text, file).toContain(
-          'Copyright (c) Cloudflare. All rights reserved.',
+        assert.ok(
+          text.includes('Copyright (c) Cloudflare. All rights reserved.'),
+          file,
         );
-        expect(text, file).toContain(
-          'Copyright (c) Microsoft Corporation. All rights reserved.',
+        assert.ok(
+          text.includes(
+            'Copyright (c) Microsoft Corporation. All rights reserved.',
+          ),
+          file,
         );
       }
-      expect(header, file).toContain('SPDX-License-Identifier: Apache-2.0\n');
+      assert.ok(header.includes('SPDX-License-Identifier: Apache-2.0\n'), file);
     }
   }
 });
 
-it('does not add ambient names, modules or standard libraries to an importing program', () => {
+it('does not add ambient names, modules or standard libraries to an importing program', {
+  timeout: 60000,
+}, () => {
   using api = new API();
   const root = resolve('test/empty.mts');
   const check = (files: string[], lib: string[], types: string[] = []) => {
@@ -109,10 +119,10 @@ it('does not add ambient names, modules or standard libraries to an importing pr
         libraries.push(path);
         continue;
       }
-      expect(isExternalModule(file), path).toBe(true);
-      expect(file.libReferenceDirectives, path).toHaveLength(0);
-      expect(file.typeReferenceDirectives, path).toHaveLength(0);
-      expect(file.referencedFiles, path).toHaveLength(0);
+      assert.strictEqual(isExternalModule(file), true, path);
+      assert.strictEqual(file.libReferenceDirectives?.length, 0, path);
+      assert.strictEqual(file.typeReferenceDirectives?.length, 0, path);
+      assert.strictEqual(file.referencedFiles?.length, 0, path);
     }
     return {
       libraries: libraries.sort(),
@@ -134,11 +144,14 @@ it('does not add ambient names, modules or standard libraries to an importing pr
       inputs.push(
         ...files('packages/node/lines').filter((p) => /\.d\.c?ts$/.test(p)),
       );
-    expect(check(inputs, lib), name).toEqual(check([], lib));
+    assert.deepStrictEqual(check(inputs, lib), check([], lib), name);
   }
   const combined = outputs.filter((path) => /\.d\.c?ts$/.test(path));
   for (const lib of [options.lib, [...options.lib, 'dom', 'dom.iterable']]) {
     for (const types of [[], ['node']])
-      expect(check(combined, lib, types)).toEqual(check([], lib, types));
+      assert.deepStrictEqual(
+        check(combined, lib, types),
+        check([], lib, types),
+      );
   }
-}, 60000);
+});

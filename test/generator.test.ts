@@ -4,6 +4,7 @@
  * SPDX-License-Identifier: MIT
  */
 
+import assert from 'node:assert/strict';
 import {
   mkdirSync,
   mkdtempDisposableSync,
@@ -13,8 +14,8 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { describe, it } from 'node:test';
 import { API } from 'typescript/sync';
-import { describe, expect, it } from 'vitest';
 import { emit } from '../tools/generator/emit.ts';
 import { analyze } from '../tools/generator/graph.ts';
 import { projectNode } from '../tools/generator/node.ts';
@@ -58,15 +59,15 @@ describe('declaration graph', () => {
         'declare function parse(value: string): A;',
       ].join('\n'),
     }).get('sample')!;
-    expect(types).toEqual(['A', 'B', 'Shadow']);
-    expect(globals).toEqual(['parse']);
-    expect(declarations.A).toEqual({
+    assert.deepStrictEqual(types, ['A', 'B', 'Shadow']);
+    assert.deepStrictEqual(globals, ['parse']);
+    assert.deepStrictEqual(declarations.A, {
       lines: [1, 2],
       dependencies: ['sample#B'],
     });
-    expect(declarations.B?.dependencies).toEqual(['sample#A']);
-    expect(declarations.Shadow?.dependencies).toEqual([]);
-    expect(declarations.parse).toEqual({
+    assert.deepStrictEqual(declarations.B?.dependencies, ['sample#A']);
+    assert.deepStrictEqual(declarations.Shadow?.dependencies, []);
+    assert.deepStrictEqual(declarations.parse, {
       lines: [5, 6],
       dependencies: ['sample#A', 'sample#B'],
     });
@@ -80,23 +81,28 @@ describe('declaration graph', () => {
       false,
     );
     const surface = graph.get('api')!;
-    expect(surface.types).toEqual(['Runtime', 'View']);
-    expect(surface.exports).toEqual(['Runtime']);
-    expect(surface.aliases).toEqual({
-      Runtime: 'base#Item',
-      View: 'base#Item',
-    });
+    assert.deepStrictEqual(surface.types, ['Runtime', 'View']);
+    assert.deepStrictEqual(surface.exports, ['Runtime']);
+    assert.strictEqual(Object.getPrototypeOf(surface.aliases), null);
+    assert.deepStrictEqual(
+      { ...surface.aliases },
+      {
+        Runtime: 'base#Item',
+        View: 'base#Item',
+      },
+    );
   });
   it('rejects unsupported syntax, invalid input and ambient injection', () => {
-    expect(() => fixture({ bad: 'declare module "ambient" {}' })).toThrow(
+    assert.throws(
+      () => fixture({ bad: 'declare module "ambient" {}' }),
       /Unsupported/,
     );
-    expect(() => fixture({ bad: 'interface Globals {}' })).toThrow(/Reserved/);
-    expect(() => fixture({ bad: 'type Broken = ;' })).toThrow(/TS1110/);
-    expect(() => fixture({ bad: 'type Broken = Unknown;' })).toThrow(/TS2304/);
-    expect(() =>
+    assert.throws(() => fixture({ bad: 'interface Globals {}' }), /Reserved/);
+    assert.throws(() => fixture({ bad: 'type Broken = ;' }), /TS1110/);
+    assert.throws(() => fixture({ bad: 'type Broken = Unknown;' }), /TS2304/);
+    assert.throws(() =>
       fixture({ bad: 'export {}; declare global {var leak: string}' }, false),
-    ).toThrow();
+    );
   });
   it('keeps the same spelling distinct across modules', () => {
     const graph = fixture(
@@ -107,12 +113,16 @@ describe('declaration graph', () => {
       false,
     );
     for (const [path, surface] of graph)
-      expect(surface.declarations.X?.dependencies).toEqual([`${path}#X`]);
+      assert.deepStrictEqual(surface.declarations.X?.dependencies, [
+        `${path}#X`,
+      ]);
   });
 });
 
 describe('validated emission', () => {
-  it('regenerates native entry points deterministically and prunes stale files', async () => {
+  it('regenerates native entry points deterministically and prunes stale files', {
+    timeout: 30000,
+  }, async () => {
     using dir = mkdtempDisposableSync(join(tmpdir(), 'hostlib-output-'));
     const base = join(dir.path, 'node/dist');
     mkdirSync(base, { recursive: true });
@@ -124,35 +134,46 @@ describe('validated emission', () => {
       return entries.map((entry) => entry.surface);
     };
     const first = await build();
-    expect(readdirSync(base)).not.toContain('stale');
-    expect(readFileSync(join(base, 'fs/promises.js'), 'utf8')).toContain(
-      "export * from 'node:fs/promises'",
+    assert.ok(!readdirSync(base).includes('stale'));
+    assert.ok(
+      readFileSync(join(base, 'fs/promises.js'), 'utf8').includes(
+        "export * from 'node:fs/promises'",
+      ),
     );
-    expect(await build()).toEqual(first);
-  }, 30000);
-  it('rejects a valid signature that silently loses a host dependency', async () => {
+    assert.deepStrictEqual(await build(), first);
+  });
+  it('rejects a valid signature that silently loses a host dependency', {
+    timeout: 30000,
+  }, async () => {
     using dir = mkdtempDisposableSync(join(tmpdir(), 'hostlib-drift-'));
     using api = new API();
     const entries = projectNode(api);
     const fs = entries.find((entry) => entry.path === 'node/fs/promises')!;
     fs.text = fs.text.replaceAll('PathLike | FileHandle', 'PathLike');
-    await expect(emit(api, entries, ['node'], dir.path)).rejects.toThrow(
+    await assert.rejects(
+      emit(api, entries, ['node'], dir.path),
       /Source declaration changed in node\/fs\/promises/,
     );
-    expect(readdirSync(dir.path)).toEqual([]);
-  }, 30000);
+    assert.deepStrictEqual(readdirSync(dir.path), []);
+  });
   it('rejects primitive changes even when every dependency is unchanged', async () => {
     using dir = mkdtempDisposableSync(join(tmpdir(), 'hostlib-primitive-'));
     using api = new API();
     const entries = projectNode(api);
     const fs = entries.find((entry) => entry.path === 'node/fs/promises')!;
     fs.text = fs.text.replace('Promise<string>', 'Promise<number>');
-    await expect(emit(api, entries, ['node'], dir.path)).rejects.toThrow(
-      'Source declaration changed in node/fs/promises',
+    await assert.rejects(
+      emit(api, entries, ['node'], dir.path),
+      (error: Error) =>
+        error.message.includes(
+          'Source declaration changed in node/fs/promises',
+        ),
     );
   });
 
-  it('checks the generated global contract outside the original source range', async () => {
+  it('checks the generated global contract outside the original source range', {
+    timeout: 60000,
+  }, async () => {
     using dir = mkdtempDisposableSync(join(tmpdir(), 'hostlib-facade-'));
     using api = new API();
     const entries = projectWeb(api);
@@ -160,8 +181,12 @@ describe('validated emission', () => {
     const original = page.text;
     for (const changed of ['readonly URL: number;', 'URL: typeof URL;']) {
       page.text = original.replace('readonly URL: typeof URL;', changed);
-      await expect(emit(api, entries, ['web'], dir.path)).rejects.toThrow(
-        'Global contract drift in web/globals/window#URL',
+      await assert.rejects(
+        emit(api, entries, ['web'], dir.path),
+        (error: Error) =>
+          error.message.includes(
+            'Global contract drift in web/globals/window#URL',
+          ),
       );
     }
     for (const injection of [
@@ -169,29 +194,38 @@ describe('validated emission', () => {
       'export as namespace HostlibLeak;',
     ]) {
       page.text = `${original}\n${injection}`;
-      await expect(emit(api, entries, ['web'], dir.path)).rejects.toThrow(
-        'Unexpected ambient exposure in web/globals/window',
+      await assert.rejects(
+        emit(api, entries, ['web'], dir.path),
+        (error: Error) =>
+          error.message.includes(
+            'Unexpected ambient exposure in web/globals/window',
+          ),
       );
     }
-  }, 60000);
+  });
 
-  it('restores replaced packages if a later move fails', async () => {
+  it('restores replaced packages if a later move fails', {
+    timeout: 30000,
+  }, async () => {
     using dir = mkdtempDisposableSync(join(tmpdir(), 'hostlib-rollback-'));
     using api = new API();
     mkdirSync(join(dir.path, 'node/dist'), { recursive: true });
     writeFileSync(join(dir.path, 'node/dist/previous'), 'ok');
     // A file at the CLI destination prevents the second directory rename.
     writeFileSync(join(dir.path, 'cli'), 'blocked');
-    await expect(
+    await assert.rejects(
       emit(api, projectNode(api), ['node', 'cli'], dir.path),
-    ).rejects.toThrow();
-    expect(readFileSync(join(dir.path, 'node/dist/previous'), 'utf8')).toBe(
+    );
+    assert.strictEqual(
+      readFileSync(join(dir.path, 'node/dist/previous'), 'utf8'),
       'ok',
     );
-    expect(readFileSync(join(dir.path, 'cli'), 'utf8')).toBe('blocked');
-    expect(readdirSync(dir.path).sort()).toEqual(['cli', 'node']);
-  }, 30000);
-  it('keeps the last good output on graph, type and runtime failures', async () => {
+    assert.strictEqual(readFileSync(join(dir.path, 'cli'), 'utf8'), 'blocked');
+    assert.deepStrictEqual(readdirSync(dir.path).sort(), ['cli', 'node']);
+  });
+  it('keeps the last good output on graph, type and runtime failures', {
+    timeout: 30000,
+  }, async () => {
     using dir = mkdtempDisposableSync(join(tmpdir(), 'hostlib-failure-'));
     const base = join(dir.path, 'node/dist');
     mkdirSync(base, { recursive: true });
@@ -202,17 +236,17 @@ describe('validated emission', () => {
     const buffer = entries.find((entry) => entry.path === 'node/buffer')!;
     const edges = buffer.surface.declarations.Buffer!.dependencies;
     edges.push('missing#X');
-    await expect(build()).rejects.toThrow(/Dangling reference/);
+    await assert.rejects(build(), /Dangling reference/);
     edges.pop();
     buffer.surface.exports.push('unknownExport');
-    await expect(build()).rejects.toThrow(/unknownExport/);
+    await assert.rejects(build(), /unknownExport/);
     buffer.surface.exports.pop();
     const original = buffer.text;
     buffer.text = `/// <reference lib="dom" />\n${original}`;
-    await expect(build()).rejects.toThrow(/Unexpected declaration dependency/);
+    await assert.rejects(build(), /Unexpected declaration dependency/);
     buffer.text = `${original}\nexport type Broken = Missing;`;
-    await expect(build()).rejects.toThrow(/TS2304/);
-    expect(readFileSync(join(base, 'previous'), 'utf8')).toBe('ok');
-    expect(readdirSync(dir.path)).toEqual(['node']);
-  }, 30000);
+    await assert.rejects(build(), /TS2304/);
+    assert.strictEqual(readFileSync(join(base, 'previous'), 'utf8'), 'ok');
+    assert.deepStrictEqual(readdirSync(dir.path), ['node']);
+  });
 });

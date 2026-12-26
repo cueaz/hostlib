@@ -4,26 +4,37 @@
  * SPDX-License-Identifier: MIT
  */
 
+import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempDisposableSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { expect, it } from 'vitest';
+import { it } from 'node:test';
 import { authoredVersion, classify } from '../tools/release/authored.ts';
 
 it('selects the strongest conventional change within a release line', () => {
-  expect(
+  assert.strictEqual(
     classify(['docs: notes', 'test: fixtures', 'ci: jobs']),
-  ).toBeUndefined();
-  expect(classify(['perf(cli): fast'])).toBe('patch');
-  expect(classify(['fix: first', 'feat(web): add', 'fix: last'])).toBe('minor');
-  expect(classify(['feat: new', 'fix(api)!: incompatible'])).toBe('major');
-  expect(classify(['refactor: api\n\nBREAKING CHANGE: removed'])).toBe('major');
-  expect(authoredVersion('cli', '1.2.3', 'major')).toBe('2.0.0');
-  expect(authoredVersion('web', '1.2.3', 'minor')).toBe('1.3.0');
+    undefined,
+  );
+  assert.strictEqual(classify(['perf(cli): fast']), 'patch');
+  assert.strictEqual(
+    classify(['fix: first', 'feat(web): add', 'fix: last']),
+    'minor',
+  );
+  assert.strictEqual(
+    classify(['feat: new', 'fix(api)!: incompatible']),
+    'major',
+  );
+  assert.strictEqual(
+    classify(['refactor: api\n\nBREAKING CHANGE: removed']),
+    'major',
+  );
+  assert.strictEqual(authoredVersion('cli', '1.2.3', 'major'), '2.0.0');
+  assert.strictEqual(authoredVersion('web', '1.2.3', 'minor'), '1.3.0');
   for (const key of ['workerd', 'node', 'node22']) {
-    expect(authoredVersion(key, '22.2.1', 'minor')).toBe('22.2.2');
-    expect(() => authoredVersion(key, '22.2.1', 'major')).toThrow(/Review/);
+    assert.strictEqual(authoredVersion(key, '22.2.1', 'minor'), '22.2.2');
+    assert.throws(() => authoredVersion(key, '22.2.1', 'major'), /Review/);
   }
 });
 it('scopes changes to the published tree and ignores reverted output', () => {
@@ -59,9 +70,9 @@ it('scopes changes to the published tree and ignores reverted output', () => {
     ).trim();
   commit('app/dist/coverage.json', '{}', 'feat: internal');
   commit('other', 'two', 'feat!: elsewhere');
-  expect(check()).toBe('undefined');
+  assert.strictEqual(check(), 'undefined');
   commit('app/dist/api.js', 'two', 'fix(cli): change');
-  expect(check()).toBe('patch');
+  assert.strictEqual(check(), 'patch');
   commit('app/dist/api.js', 'one', 'revert: change');
-  expect(check()).toBe('undefined');
+  assert.strictEqual(check(), 'undefined');
 });

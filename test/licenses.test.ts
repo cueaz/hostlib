@@ -4,11 +4,12 @@
  * SPDX-License-Identifier: MIT
  */
 
+import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { it } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { expect, it } from 'vitest';
 import { upstream } from '../tools/dom/generate.ts';
 import { lineSource, lines } from '../tools/generator/node.ts';
 import { current } from '../tools/generator/node-source.ts';
@@ -24,19 +25,28 @@ const approved = {
 };
 const checkText = (file: string, name: keyof typeof approved) => {
   const digest = createHash('sha256').update(readFileSync(file)).digest('hex');
-  expect(digest, `Review changed license text in ${file}`).toBe(approved[name]);
+  assert.strictEqual(
+    digest,
+    approved[name],
+    `Review changed license text in ${file}`,
+  );
 };
 const checkPackage = (root: string, license: string, files: string[]) => {
   const path = join(root, 'package.json');
-  expect(JSON.parse(readFileSync(path, 'utf8')).license, path).toBe(license);
-  expect(
+  assert.strictEqual(
+    JSON.parse(readFileSync(path, 'utf8')).license,
+    license,
+    path,
+  );
+  assert.deepStrictEqual(
     readdirSync(root)
       .filter((name) =>
         /^(?:licen[cs]e|notice|copying|copyright|third[-_]?party)/i.test(name),
       )
       .sort(),
+    files,
     root,
-  ).toEqual(files);
+  );
 };
 
 it('requires review of upstream license changes and additional notices', () => {

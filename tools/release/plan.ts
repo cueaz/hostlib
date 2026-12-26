@@ -9,6 +9,7 @@ import { cpSync, mkdtempDisposableSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import type { Inventory } from '../generator/inventory.ts';
+import { audit } from '../supply.ts';
 import { compareCoverage, compareDeclarations } from './compatibility.ts';
 import { compare, nodeVersions, read, update, write } from './upstream.ts';
 
@@ -101,6 +102,9 @@ export const synchronize = async (host: string) => {
       cpSync(`${path}/dist`, join(tmp.path, key, 'dist'), { recursive: true });
   if (!(await update(host))) return false;
   pnpm('install', '--ignore-scripts', '--no-frozen-lockfile');
+  audit(
+    execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(),
+  );
   pnpm('build');
   const active = read('packages/node/package.json').version;
   const moved = primary !== active;

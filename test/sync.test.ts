@@ -4,14 +4,17 @@
  * SPDX-License-Identifier: MIT
  */
 
+import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { it } from 'node:test';
 import { pathToFileURL } from 'node:url';
-import { expect, it } from 'vitest';
 import { repository } from './repository.ts';
 
-it('checks staged changes independently of the working tree', () => {
+it('checks staged changes independently of the working tree', {
+  timeout: 30000,
+}, () => {
   using repo = repository();
   const { write, git, run } = repo;
   const read = (file: string) => readFileSync(file, 'utf8');
@@ -61,19 +64,21 @@ it('checks staged changes independently of the working tree', () => {
     write(path, data);
     git('add', path);
     write(path, 'unrelated working copy');
-    expect(validate).toThrow();
+    assert.throws(validate);
     git('restore', '--staged', path);
   }
   const file = 'packages/node/lines/26/dist/globals.d.ts';
   git('update-index', '--chmod=+x', file);
-  expect(validate).toThrow();
+  assert.throws(validate);
   git('restore', '--staged', file);
   const blob = git('rev-parse', `HEAD:${file}`);
   git('update-index', '--cacheinfo', `120000,${blob},${file}`);
-  expect(validate).toThrow();
-}, 30000);
+  assert.throws(validate);
+});
 
-it('matches the pinned workerd license and detects new notices', () => {
+it('matches the pinned workerd license and detects new notices', {
+  timeout: 30000,
+}, () => {
   using repo = repository();
   const { write, git, cwd } = repo;
   git('config', 'uploadpack.allowFilter', 'true');
@@ -106,13 +111,15 @@ it('matches the pinned workerd license and detects new notices', () => {
   write('third_party/workerd/LICENSE', 'original');
   verify('1.20261217.1');
   write('third_party/workerd/LICENSE', 'changed');
-  expect(() => verify('1.20261217.1')).toThrow();
+  assert.throws(() => verify('1.20261217.1'));
   write('third_party/workerd/LICENSE', 'original');
-  expect(() => verify('1.20261217.2')).toThrow();
-  expect(() => verify('invalid')).toThrow();
-}, 30000);
+  assert.throws(() => verify('1.20261217.2'));
+  assert.throws(() => verify('invalid'));
+});
 
-it('records only validated index changes on an unchanged main branch', () => {
+it('records only validated index changes on an unchanged main branch', {
+  timeout: 30000,
+}, () => {
   using repo = repository();
   const { cwd, git, write } = repo;
   const tmp = resolve(cwd, '.git');
@@ -157,25 +164,27 @@ it('records only validated index changes on an unchanged main branch', () => {
   };
   write('.git/candidates/.keep', '');
   stage('tools/release/validate.ts', 'untrusted');
-  expect(record).toThrow(/Unexpected synchronization path/);
-  expect(readFileSync(resolve(cwd, 'tools/release/validate.ts'), 'utf8')).toBe(
+  assert.throws(record, /Unexpected synchronization path/);
+  assert.strictEqual(
+    readFileSync(resolve(cwd, 'tools/release/validate.ts'), 'utf8'),
     'trusted',
   );
-  expect(git('rev-parse', 'HEAD')).toBe(base);
+  assert.strictEqual(git('rev-parse', 'HEAD'), base);
   git('restore', '--staged', 'tools/release/validate.ts');
   const file = 'packages/web/package.json';
   const text = readFileSync(file, 'utf8');
   stage(file, JSON.stringify({ ...JSON.parse(text), version: '8.0.0' }));
   record();
   const sha = git('rev-parse', 'HEAD');
-  expect(sha).not.toBe(base);
-  expect(git('ls-remote', 'origin', 'refs/heads/main')).toBe(
+  assert.notStrictEqual(sha, base);
+  assert.strictEqual(
+    git('ls-remote', 'origin', 'refs/heads/main'),
     `${sha}\trefs/heads/main`,
   );
-  expect(readFileSync(resolve(cwd, file), 'utf8')).toBe(text);
-  expect(JSON.parse(git('show', `HEAD:${file}`)).version).toBe('8.0.0');
-  expect(readFileSync(env.GITHUB_OUTPUT, 'utf8')).toBe(`sha=${sha}\n`);
+  assert.strictEqual(readFileSync(resolve(cwd, file), 'utf8'), text);
+  assert.strictEqual(JSON.parse(git('show', `HEAD:${file}`)).version, '8.0.0');
+  assert.strictEqual(readFileSync(env.GITHUB_OUTPUT, 'utf8'), `sha=${sha}\n`);
   git('restore', '--worktree', file);
   git('checkout', '--detach', '-q', base);
-  expect(record).toThrow(/Main moved/);
-}, 30000);
+  assert.throws(record, /Main moved/);
+});
