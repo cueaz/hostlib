@@ -202,14 +202,14 @@ catalogs:
       specifier: https://codeload.github.com/microsoft/TypeScript-DOM-lib-generator/tar.gz/45f02a64c57643ab8eb0465d6fa2dde68a8903d0
       version: https://codeload.github.com/microsoft/TypeScript-DOM-lib-generator/tar.gz/45f02a64c57643ab8eb0465d6fa2dde68a8903d0
     '@webref/css':
-      specifier: 8.7.9
-      version: 8.7.9
+      specifier: 8.8.4
+      version: 8.8.4
     '@webref/elements':
       specifier: 2.9.2
       version: 2.9.2
     '@webref/events':
-      specifier: 1.28.0
-      version: 1.28.0
+      specifier: 1.30.1
+      version: 1.30.1
     '@webref/idl':
       specifier: 3.87.0
       version: 3.87.0
@@ -220,8 +220,8 @@ catalogs:
       specifier: 3.3.1
       version: 3.3.1
     kdljs:
-      specifier: 0.3.0
-      version: 0.3.0
+      specifier: 0.3.1
+      version: 0.3.1
     node22:
       specifier: npm:@types/node@22.20.8
       version: 22.20.8
@@ -303,13 +303,13 @@ importers:
         version: https://codeload.github.com/microsoft/TypeScript-DOM-lib-generator/tar.gz/45f02a64c57643ab8eb0465d6fa2dde68a8903d0
       '@webref/css':
         specifier: 'catalog:'
-        version: 8.7.9(css-tree@3.2.1)
+        version: 8.8.4(css-tree@3.2.1)
       '@webref/elements':
         specifier: 'catalog:'
         version: 2.9.2
       '@webref/events':
         specifier: 'catalog:'
-        version: 1.28.0
+        version: 1.30.1
       '@webref/idl':
         specifier: 'catalog:'
         version: 3.87.0(webidl2@24.5.0)
@@ -321,7 +321,7 @@ importers:
         version: 3.3.1
       kdljs:
         specifier: 'catalog:'
-        version: 0.3.0
+        version: 0.3.1
       webidl2:
         specifier: 'catalog:'
         version: 24.5.0
@@ -385,20 +385,20 @@ packages:
     cpu: [x64]
     os: [win32]
 
-  '@chevrotain/cst-dts-gen@11.2.0':
-    resolution: {integrity: sha512-ssJFvn/UXhQQeICw3SR/fZPmYVj+JM2mP+Lx7bZ51cOeHaMWOKp3AUMuyM3QR82aFFXTfcAp67P5GpPjGmbZWQ==}
+  '@chevrotain/cst-dts-gen@13.6.0':
+    resolution: {integrity: sha512-2fmifvB05Vn6xYt/SRk4ouc4xLd8rTK+gMayssrdPtaH5RGAwJ/Cp7WLYGUNgpa4YpsP2dMurVPI5hDSBawOOw==}
 
-  '@chevrotain/gast@11.2.0':
-    resolution: {integrity: sha512-c+KoD6eSI1xjAZZoNUW+V0l13UEn+a4ShmUrjIKs1BeEWCji0Kwhmqn5FSx1K4BhWL7IQKlV7wLR4r8lLArORQ==}
+  '@chevrotain/gast@13.6.0':
+    resolution: {integrity: sha512-HN8qo/uK2lEYBrWrzoaTcBhvvvXtOhNNOyfj8qWAp6rH+XSQgJ72Daq1fuB9y+w93qnzjViDxyGNIzW+Fbol1g==}
 
-  '@chevrotain/regexp-to-ast@11.2.0':
-    resolution: {integrity: sha512-lG73pBFqbXODTbXhdZwv0oyUaI+3Irm+uOv5/W79lI3g5hasYaJnVJOm3H2NkhA0Ef4XLBU4Scr7TJDJwgFkAw==}
+  '@chevrotain/regexp-to-ast@13.6.0':
+    resolution: {integrity: sha512-Vrn8SSPDom0QLIHddW+/AtVwKUcNl4cIArOjbgdNZeyqQFgLm8KRX6M88NBKio8H6WhX7Fzo66/iLwtqUUR5XQ==}
 
-  '@chevrotain/types@11.2.0':
-    resolution: {integrity: sha512-vBMSj/lz/LqolbGQEHB0tlpW5BnljHVtp+kzjQfQU+5BtGMTuZCPVgaAjtKvQYXnHb/8i/02Kii00y0tsuwfsw==}
+  '@chevrotain/types@13.6.0':
+    resolution: {integrity: sha512-2Z+/jr7bGwD4hEX5O+Of/wJsWC0DIA/SOum3V9yZ2FVUDgKWh5KO+f/xskVRS81wihm343ee10Ome4aHu2WmCQ==}
 
-  '@chevrotain/utils@11.2.0':
-    resolution: {integrity: sha512-+7whECg4yNWHottjvr2To2BRxL4XJVjIyyv5J4+bJ0iMOVU8j/8n1qPDLZS/90W/BObDR8VNL46lFbzY/Hosmw==}
+  '@chevrotain/utils@13.6.0':
+    resolution: {integrity: sha512-J5O9lF0h3mBaoKCUn01XulbT8lNSPSnH2ve7gXapXYKbKXOgKy16fuxTXk+Oz4+MA2Oq/1pjzHSDDHyPLSgEXg==}
 
   '@cloudflare/workerd-darwin-64@1.20261217.1':
     resolution: {integrity: sha512-k1IwYOb1yEq/a8fxjs/Gm/VZj+4Qu15JPRN+XOcBOIgWCXQOaIcBdKtp6NMg2juIRKes0cgTwOd/MDVh+ArVhA==}
@@ -579,16 +579,16 @@ packages:
     cpu: [x64]
     os: [win32]
 
-  '@webref/css@8.7.9':
-    resolution: {integrity: sha512-8dhPv268iKMdGu81rPhWEQm9da3GeKEfYZFRTecQLAyg+j+aykATw8jspHrecJ6kuBoF3Xt91RARc3b7d2ni0g==}
+  '@webref/css@8.8.4':
+    resolution: {integrity: sha512-LPQjIPnD+ThecXKrFfebxj3nwRyCGo1u/ktvqrXu3UzBnyrYG8+dhdvp2cx43XE/K+n5rkC7zHbpWDm49GQZjw==}
     peerDependencies:
       css-tree: ^3.2.1
 
   '@webref/elements@2.9.2':
     resolution: {integrity: sha512-NjGr2/UMDsHc4yBYTLoXOxmt+hQW1YcsBZTX+w1SrEKA0fHJtapqMoFXWYrE4MhtZOjh7PjwKNgE+7w9qVxA9Q==}
 
-  '@webref/events@1.28.0':
-    resolution: {integrity: sha512-eWWRclgKDCt9oR/i0O/HiXMJIW5zbxPy3sHnSFII0lNWwz7LyOcg+5Q2mOEarovrkf/9cL+KTgqnLXm5N/Jtew==}
+  '@webref/events@1.30.1':
+    resolution: {integrity: sha512-Z2fxf0KXQNY3/m9B122cNbkX7h9DMU4q8AK43SjMqMDC1ARzNE2ba1Veeye5UOqUmR0Q1A/kL2IXWRpfNblKYw==}
 
   '@webref/idl@3.87.0':
     resolution: {integrity: sha512-28JokxfNnINrMafSAWDnqiNkDIATuwWBJydHcVfdVz/RH9GyJdCWd9v+jv5+UNX0X4u0byOysIePiYZKlrjxyA==}
@@ -601,8 +601,9 @@ packages:
       '@mdn/browser-compat-data': ^6.0.24 || ^7.0.0 || ^8.0.0
       '@webref/idl': ^3.65.0
 
-  chevrotain@11.2.0:
-    resolution: {integrity: sha512-mHCHTxM51nCklUw9RzRVc0DLjAh/SAUPM4k/zMInlTIo25ldWXOZoPt7XEIk/LwoT4lFVmJcu9g5MHtx371x3A==}
+  chevrotain@13.6.0:
+    resolution: {integrity: sha512-8414ikRS/PGlnH+bG4bff9AFvxcbcN3nTCAp+jDQa7PLFDSKZq4E09Cr2jI6Gct9Gi1xFnv7KSDuQrjT2Vkwzg==}
+    engines: {node: '>=22.0.0'}
 
   css-tree@3.2.1:
     resolution: {integrity: sha512-X7sjQzceUhu1u7Y/ylrRZFU2FS6LRiFVp6rKLPg23y3x3c3DOKAwuXGDp+PAGjh6CSnCjYeAul8pcT8bAl+lSA==}
@@ -611,11 +612,8 @@ packages:
   jsonc-parser@3.3.1:
     resolution: {integrity: sha512-HUgH65KyejrUFPvHFPbqOY0rsFip3Bo5wb4ngvdi1EpCYWUQDC5V+Y7mZws+DLkr4M//zQJoanu1SP+87Dv1oQ==}
 
-  kdljs@0.3.0:
-    resolution: {integrity: sha512-tNb5vWkcouQKp8Q3CJ0BhA4ThcnWdVcY0Z+zertOelM8ywHVOabu3FZdDKldQj9j/CZt17eb5+kq/1Gg9GDtXg==}
-
-  lodash-es@4.17.23:
-    resolution: {integrity: sha512-kVI48u3PZr38HdYz98UmfPnXl2DXrpdctLrFLCd3kOx1xUkOmpFPx7gCWWM5MPkL/fD8zb+Ph0QzjGFs4+hHWg==}
+  kdljs@0.3.1:
+    resolution: {integrity: sha512-8w+bdrqDHkyF2XP7RSvz3EWN4UVFM4L8cKUKLCuRXalJ/g32ZZC4qoia8it7Bx1qz5UdYFD5rU1DW86U8uABhg==}
 
   mdn-data@2.27.1:
     resolution: {integrity: sha512-9Yubnt3e8A0OKwxYSXyhLymGW4sCufcLG6VdiDdUGVkPhpqLxlvP5vl1983gQjJl3tqbrM731mjaZaP68AgosQ==}
@@ -684,22 +682,20 @@ snapshots:
   '@biomejs/cli-win32-x64@2.5.15':
     optional: true
 
-  '@chevrotain/cst-dts-gen@11.2.0':
+  '@chevrotain/cst-dts-gen@13.6.0':
     dependencies:
-      '@chevrotain/gast': 11.2.0
-      '@chevrotain/types': 11.2.0
-      lodash-es: 4.17.23
+      '@chevrotain/gast': 13.6.0
+      '@chevrotain/types': 13.6.0
 
-  '@chevrotain/gast@11.2.0':
+  '@chevrotain/gast@13.6.0':
     dependencies:
-      '@chevrotain/types': 11.2.0
-      lodash-es: 4.17.23
+      '@chevrotain/types': 13.6.0
 
-  '@chevrotain/regexp-to-ast@11.2.0': {}
+  '@chevrotain/regexp-to-ast@13.6.0': {}
 
-  '@chevrotain/types@11.2.0': {}
+  '@chevrotain/types@13.6.0': {}
 
-  '@chevrotain/utils@11.2.0': {}
+  '@chevrotain/utils@13.6.0': {}
 
   '@cloudflare/workerd-darwin-64@1.20261217.1':
     optional: true
@@ -799,13 +795,13 @@ snapshots:
   '@typescript/typescript-win32-x64@7.1.2':
     optional: true
 
-  '@webref/css@8.7.9(css-tree@3.2.1)':
+  '@webref/css@8.8.4(css-tree@3.2.1)':
     dependencies:
       css-tree: 3.2.1
 
   '@webref/elements@2.9.2': {}
 
-  '@webref/events@1.28.0': {}
+  '@webref/events@1.30.1': {}
 
   '@webref/idl@3.87.0(webidl2@24.5.0)':
     dependencies:
@@ -817,14 +813,13 @@ snapshots:
       '@webref/idl': 3.87.0(webidl2@24.5.0)
       webidl2: 24.5.0
 
-  chevrotain@11.2.0:
+  chevrotain@13.6.0:
     dependencies:
-      '@chevrotain/cst-dts-gen': 11.2.0
-      '@chevrotain/gast': 11.2.0
-      '@chevrotain/regexp-to-ast': 11.2.0
-      '@chevrotain/types': 11.2.0
-      '@chevrotain/utils': 11.2.0
-      lodash-es: 4.17.23
+      '@chevrotain/cst-dts-gen': 13.6.0
+      '@chevrotain/gast': 13.6.0
+      '@chevrotain/regexp-to-ast': 13.6.0
+      '@chevrotain/types': 13.6.0
+      '@chevrotain/utils': 13.6.0
 
   css-tree@3.2.1:
     dependencies:
@@ -833,11 +828,9 @@ snapshots:
 
   jsonc-parser@3.3.1: {}
 
-  kdljs@0.3.0:
+  kdljs@0.3.1:
     dependencies:
-      chevrotain: 11.2.0
-
-  lodash-es@4.17.23: {}
+      chevrotain: 13.6.0
 
   mdn-data@2.27.1: {}
 

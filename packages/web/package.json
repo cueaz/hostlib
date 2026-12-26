@@ -1,6 +1,6 @@
 {
   "name": "@hostlib/web",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "description": "Import browser, worker and audio worklet APIs without project-wide DOM types",
   "keywords": [
     "typescript",
