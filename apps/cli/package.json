@@ -1,6 +1,6 @@
 {
   "name": "hostlib",
-  "version": "2.0.2",
+  "version": "2.1.0",
   "description": "Find hostlib imports and generate TypeScript entry points for browsers, Node.js and Cloudflare Workers",
   "keywords": [
     "typescript",
