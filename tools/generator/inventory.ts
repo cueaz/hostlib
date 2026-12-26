@@ -6,7 +6,7 @@
 
 import { deepStrictEqual, ok } from 'node:assert';
 import { createHash } from 'node:crypto';
-import type { Node, SourceFile } from 'typescript/ast';
+import type { Node, SourceFile, Statement } from 'typescript/ast';
 import {
   isClassDeclaration,
   isFunctionDeclaration,
@@ -60,19 +60,19 @@ export const append = (map: Map<string, Node[]>, key: string, n: Node) => {
 
 // Enumerate the unmodified input separately from graph.ts. An interface
 // and a constructor with the same spelling are two independent decisions.
-export const auditGlobals = (
-  file: SourceFile,
-  entry: Entry,
-  available?: Set<string>,
+export const globalDeclarations = (
+  statements: readonly Statement[],
+  path: string,
 ) => {
   const all = new Map<string, Node[]>();
-  for (const s of file.statements) {
+  for (const s of statements) {
     if (isVariableStatement(s)) {
       for (const d of s.declarationList.declarations)
         append(all, `global:${d.name.getText()}`, d);
       continue;
     }
-    if (isModuleDeclaration(s) && isStringLiteral(s.name)) continue;
+    if (isModuleDeclaration(s) && isStringLiteral(s.name))
+      throw new Error(`Unexpected ambient module in ${path}`);
     if (
       isClassDeclaration(s) ||
       isFunctionDeclaration(s) ||
@@ -85,9 +85,23 @@ export const auditGlobals = (
       if (!isFunctionDeclaration(s)) append(all, `type:${s.name.text}`, s);
       if (!isInterfaceDeclaration(s) && !isTypeAliasDeclaration(s))
         append(all, `global:${s.name.text}`, s);
-    } else
-      throw new Error(`Unclassified input at ${entry.path}:${s.getStart()}`);
+    } else throw new Error(`Unclassified input at ${path}:${s.getStart()}`);
   }
+  return all;
+};
+
+export const auditGlobals = (
+  file: SourceFile,
+  entry: Entry,
+  available?: Set<string>,
+) => {
+  // auditWorker checks the native modules in the original workerd input.
+  const all = globalDeclarations(
+    file.statements.filter(
+      (s) => !(isModuleDeclaration(s) && isStringLiteral(s.name)),
+    ),
+    entry.path,
+  );
   const items: Inventory = {};
   for (const [key, nodes] of all) {
     const name = key.slice(key.indexOf(':') + 1);

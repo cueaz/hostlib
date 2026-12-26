@@ -29,16 +29,16 @@ export const append = (map, key, n) => {
 };
 // Enumerate the unmodified input separately from graph.ts. An interface
 // and a constructor with the same spelling are two independent decisions.
-export const auditGlobals = (file, entry, available) => {
+export const globalDeclarations = (statements, path) => {
     const all = new Map();
-    for (const s of file.statements) {
+    for (const s of statements) {
         if (isVariableStatement(s)) {
             for (const d of s.declarationList.declarations)
                 append(all, `global:${d.name.getText()}`, d);
             continue;
         }
         if (isModuleDeclaration(s) && isStringLiteral(s.name))
-            continue;
+            throw new Error(`Unexpected ambient module in ${path}`);
         if (isClassDeclaration(s) ||
             isFunctionDeclaration(s) ||
             isModuleDeclaration(s) ||
@@ -52,8 +52,13 @@ export const auditGlobals = (file, entry, available) => {
                 append(all, `global:${s.name.text}`, s);
         }
         else
-            throw new Error(`Unclassified input at ${entry.path}:${s.getStart()}`);
+            throw new Error(`Unclassified input at ${path}:${s.getStart()}`);
     }
+    return all;
+};
+export const auditGlobals = (file, entry, available) => {
+    // auditWorker checks the native modules in the original workerd input.
+    const all = globalDeclarations(file.statements.filter((s) => !(isModuleDeclaration(s) && isStringLiteral(s.name))), entry.path);
     const items = {};
     for (const [key, nodes] of all) {
         const name = key.slice(key.indexOf(':') + 1);
