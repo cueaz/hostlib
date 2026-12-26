@@ -25,15 +25,15 @@ Worker deployment. Declaring the TypeScript type alone does not provision it.
 ### Type a fetch handler and its bindings
 
 ```ts
-import { globals as worker, type ExportedHandler } from '@hostlib/workerd/globals';
+import { globals, type ExportedHandler } from '@hostlib/workerd/globals';
 
 type Env = { GREETING: string };
 
 export default {
   async fetch(request, env) {
-    const url = new worker.URL(request.url);
+    const url = new globals.URL(request.url);
     const name = url.searchParams.get('name') ?? 'world';
-    return new worker.Response(`${env.GREETING}, ${name}!`);
+    return new globals.Response(`${env.GREETING}, ${name}!`);
   },
 } satisfies ExportedHandler<Env>;
 ```
@@ -48,11 +48,11 @@ through `this.env`.
 
 ```ts
 import { WorkerEntrypoint } from '@hostlib/workerd/cloudflare/workers';
-import { globals as worker } from '@hostlib/workerd/globals';
+import { globals } from '@hostlib/workerd/globals';
 
 export default class Greeting extends WorkerEntrypoint<{ GREETING: string }> {
   override async fetch() {
-    return new worker.Response(this.env.GREETING);
+    return new globals.Response(this.env.GREETING);
   }
 }
 ```
@@ -92,14 +92,14 @@ bindings and compatibility settings.
 ## Avoid a runtime import
 
 ```ts
-import type { GlobalThis } from '@hostlib/workerd/globals';
+import type { Globals } from '@hostlib/workerd/globals';
 
-const host = globalThis as GlobalThis;
-void host.fetch;
+declare const globalThis: Globals;
+void globalThis.fetch;
 ```
 
-This assertion assumes the selected runtime. It preserves existing ambient
-types. Use `Globals` for the host API alone. Neither type checks runtime support.
+This module-local declaration assumes the selected runtime. `Globals` includes ECMAScript
+values available in your TypeScript libraries and the selected host APIs.
 
 ## License
 

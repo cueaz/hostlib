@@ -159,6 +159,18 @@ Configure the `GREETING` binding in your deployment. See
 [Cloudflare Workers](packages/workerd/README.md) for class-based handlers,
 [web profiles](packages/web/README.md) for worker selection, and the [Node.js guide](packages/node/README.md) for server code.
 
+## Migrating from `GlobalThis`
+
+Replace type imports of `GlobalThis` with `Globals`. This is the exact type
+of the exported `globals` value. Existing value imports keep working.
+Regenerate any local workerd profiles with the updated CLI.
+
+The selected host supplies the platform APIs. Your TypeScript `lib` supplies
+the ECMAScript APIs. Enabling DOM for the page does not add `document` to
+the worker object. TypeScript still applies your own augmentations of
+standard types such as `Array`. Hostlib cannot prevent use of bare ambient
+names already enabled in your project.
+
 ## Find an API
 
 ```sh

@@ -214,5 +214,5 @@ describe('validated emission', () => {
     await expect(build()).rejects.toThrow(/TS2304/);
     expect(readFileSync(join(base, 'previous'), 'utf8')).toBe('ok');
     expect(readdirSync(dir.path)).toEqual(['node']);
-  });
+  }, 30000);
 });

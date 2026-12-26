@@ -3,9 +3,10 @@
  * Copyright 2026-present cueaz
  * SPDX-License-Identifier: MIT
  */
+import { environment } from './ecmascript.js';
 import { analyze } from './graph.js';
 import { auditGlobals } from './inventory.js';
-import { attribution, banner } from './notices.js';
+import { attribution } from './notices.js';
 import { options, validate } from './program.js';
 export const projectAmbient = (api, root, path, source, scope, notice, available) => {
     using program = api.createProgram([root], options);
@@ -32,26 +33,21 @@ interface HostBindings {
 ${surface.globals.map((name) => `  readonly ${name}: typeof ${name};`).join('\n')}
 }
 type Globals = Pick<${scope}, keyof ${scope} & keyof HostBindings>
-  & Omit<HostBindings, keyof ${scope}>;
-type GlobalThis = Globals & import('./environment.js').Environment;
+  & Omit<HostBindings, keyof ${scope}>
+  & import('./environment.js').ECMAScriptGlobals;
 declare const globalThis: Globals;
 declare const globals: Globals;
 export { globals };
-export type { GlobalThis, Globals, ${surface.types.join(', ')} };
+export type { Globals, ${surface.types.join(', ')} };
 `;
-    surface.types.unshift('GlobalThis', 'Globals');
+    surface.types.unshift('Globals');
     surface.exports.push('globals');
     const entry = {
         path,
         original,
         text,
         surface,
-        support: new Map([
-            [
-                'environment.d.ts',
-                `${banner()}\nexport type Environment = typeof globalThis;\n`,
-            ],
-        ]),
+        support: new Map([['environment.d.ts', environment(api)]]),
         projection: {
             statements: file.statements.length,
             headerLines: header.split('\n').length,

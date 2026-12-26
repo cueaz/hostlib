@@ -13,6 +13,7 @@ import {
   type Symbol as HostSymbol,
   SymbolFlags,
 } from 'typescript/sync';
+import { environment } from './ecmascript.ts';
 import type { Entry, Surface } from './graph.ts';
 import { record as decision } from './inventory.ts';
 import { auditNodeFiles } from './node-audit.ts';
@@ -147,6 +148,7 @@ export const projectNode = (api: API, source = current): Entry[] => {
   }
   const loader = globals.exports.filter((name) => commonJS.has(name));
   globals.exports = ['globals'];
+  support.set('_internal/environment.d.cts', environment(api));
   const facade = `${nodeHeader}
 import type * as Scope from './_internal/scope.cjs';
 export type { ${globals.types.join(', ')} } from './_internal/scope.cjs';
@@ -154,11 +156,10 @@ export type CommonJS = Pick<typeof Scope, ${loader.map((n) => JSON.stringify(n))
 export type Globals = Omit<typeof Scope, keyof CommonJS | "global" | "default"> & {
   readonly globalThis: Globals;
   readonly global: Globals;
-};
-export type GlobalThis = Globals & typeof globalThis;
+} & import('./_internal/environment.cjs').ECMAScriptGlobals;
 export declare const globals: Globals;
 `;
-  globals.types.push('CommonJS', 'GlobalThis', 'Globals');
+  globals.types.push('CommonJS', 'Globals');
   globals.types.sort();
   entries.push({
     path: 'node/globals',

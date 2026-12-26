@@ -3,4 +3,5 @@
  * Copyright 2026-present cueaz
  * SPDX-License-Identifier: MIT
  */
-export type Environment = typeof globalThis;
+type Names = "AggregateError" | "Array" | "ArrayBuffer" | "AsyncDisposableStack" | "Atomics" | "BigInt" | "BigInt64Array" | "BigUint64Array" | "Boolean" | "DataView" | "Date" | "DisposableStack" | "Error" | "EvalError" | "FinalizationRegistry" | "Float16Array" | "Float32Array" | "Float64Array" | "Function" | "Infinity" | "Int16Array" | "Int32Array" | "Int8Array" | "Intl" | "Iterator" | "JSON" | "Map" | "Math" | "NaN" | "Number" | "Object" | "Promise" | "Proxy" | "RangeError" | "ReferenceError" | "Reflect" | "RegExp" | "Set" | "SharedArrayBuffer" | "String" | "SuppressedError" | "Symbol" | "SyntaxError" | "Temporal" | "TypeError" | "URIError" | "Uint16Array" | "Uint32Array" | "Uint8Array" | "Uint8ClampedArray" | "WeakMap" | "WeakRef" | "WeakSet" | "decodeURI" | "decodeURIComponent" | "encodeURI" | "encodeURIComponent" | "escape" | "eval" | "isFinite" | "isNaN" | "parseFloat" | "parseInt" | "undefined" | "unescape";
+export type ECMAScriptGlobals = Pick<typeof globalThis, Extract<Names, keyof typeof globalThis>>;

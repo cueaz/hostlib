@@ -27,10 +27,10 @@ visible throughout the project.
 ### Register a service worker from a page
 
 ```ts
-import { globals as page } from '@hostlib/web/globals/window';
+import { globals } from '@hostlib/web/globals/window';
 
-if ('serviceWorker' in page.navigator) {
-  await page.navigator.serviceWorker.register('/sw.js', { type: 'module' });
+if ('serviceWorker' in globals.navigator) {
+  await globals.navigator.serviceWorker.register('/sw.js', { type: 'module' });
 }
 ```
 
@@ -40,10 +40,10 @@ In the worker entry point that builds to `/sw.js`, use the service worker
 profile. TypeScript infers the event type from `'activate'`.
 
 ```ts
-import { globals as worker } from '@hostlib/web/globals/service-worker';
+import { globals } from '@hostlib/web/globals/service-worker';
 
-worker.addEventListener('activate', (event) => {
-  event.waitUntil(worker.clients.claim());
+globals.addEventListener('activate', (event) => {
+  event.waitUntil(globals.clients.claim());
 });
 ```
 
@@ -85,14 +85,14 @@ installed package for the exact inputs used to generate its declarations.
 ## Avoid a runtime import
 
 ```ts
-import type { GlobalThis } from '@hostlib/web/globals/window';
+import type { Globals } from '@hostlib/web/globals/window';
 
-const host = globalThis as GlobalThis;
-void host.document.title;
+declare const globalThis: Globals;
+void globalThis.document.title;
 ```
 
-This assertion assumes the selected runtime. It preserves existing ambient
-types. Use `Globals` for the host API alone. Neither type checks runtime support.
+This module-local declaration assumes the selected runtime. `Globals` includes ECMAScript
+values available in your TypeScript libraries and the selected host APIs.
 
 ## License
 

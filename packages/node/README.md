@@ -58,15 +58,15 @@ export const readConfig = (directory: string) =>
 
 ```ts
 import { Buffer } from '@hostlib/node/buffer';
-import { globals as node, type NodeJS } from '@hostlib/node/globals';
+import { globals } from '@hostlib/node/globals';
 
-const env: NodeJS.ProcessEnv = node.process.env;
+const env = globals.process.env;
 export const region = env.REGION ?? 'local';
 export const bytes = Buffer.from(region);
 ```
 
-`node` is the current `globalThis`. The imported `Buffer` is the same
-constructor as `node.Buffer`. CommonJS wrapper parameters such as `require`
+`globals` is the current `globalThis`. The imported `Buffer` is the same
+constructor as `globals.Buffer`. CommonJS wrapper parameters such as `require`
 and `__dirname` are described by the `CommonJS` type for callers that inject
 them. They are absent from the ESM global object.
 
@@ -74,7 +74,7 @@ them. They are absent from the ESM global object.
 
 ```ts
 import { open, readFile } from '@hostlib/node/fs/promises';
-import { globals as node, type AbortSignal } from '@hostlib/node/globals';
+import { globals, type AbortSignal } from '@hostlib/node/globals';
 
 export const readText = async (path: string, signal: AbortSignal) => {
   const handle = await open(path, 'r');
@@ -85,7 +85,7 @@ export const readText = async (path: string, signal: AbortSignal) => {
   }
 };
 
-const text = await readText('package.json', node.AbortSignal.timeout(5000));
+const text = await readText('package.json', globals.AbortSignal.timeout(5000));
 ```
 
 ## Compatibility
@@ -95,12 +95,12 @@ separate releases of the same package. For example, use
 `npm install @hostlib/node@24` and keep the same imports when upgrading.
 
 ```ts
-import { globals as node } from '@hostlib/node/globals';
+import { globals } from '@hostlib/node/globals';
 import { readFile } from '@hostlib/node/fs/promises';
 
 const config = await readFile('config.json', {
   encoding: 'utf8',
-  signal: node.AbortSignal.timeout(5000),
+  signal: globals.AbortSignal.timeout(5000),
 });
 ```
 
@@ -124,14 +124,14 @@ installed package for the exact inputs used to generate its declarations.
 ## Avoid a runtime import
 
 ```ts
-import type { GlobalThis } from '@hostlib/node/globals';
+import type { Globals } from '@hostlib/node/globals';
 
-const host = globalThis as GlobalThis;
-void host.process.version;
+declare const globalThis: Globals;
+void globalThis.process.version;
 ```
 
-This assertion assumes the selected runtime. It preserves existing ambient
-types. Use `Globals` for the host API alone. Neither type checks runtime support.
+This module-local declaration assumes the selected runtime. `Globals` includes ECMAScript
+values available in your TypeScript libraries and the selected host APIs.
 
 ## License
 

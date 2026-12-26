@@ -182,9 +182,9 @@ verifyWorker(join(installed('workerd'), 'dist'), manifest);
 const probe = join(cwd, 'lazy.mts');
 writeFileSync(
   probe,
-  `import type { GlobalThis } from '@hostlib/web/globals/window';
-const host = globalThis as GlobalThis;
-export const title = () => host.Promise.resolve(host.document.title);
+  `import type { Globals } from '@hostlib/web/globals/window';
+const globals = globalThis as Globals;
+export const title = () => globals.Promise.resolve(globals.document.title);
 `,
 );
 execFileSync(

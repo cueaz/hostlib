@@ -1,6 +1,6 @@
 {
   "name": "@hostlib/workerd",
-  "version": "5.20261217.0",
+  "version": "5.20261217.1",
   "description": "Isolated Cloudflare Workers APIs",
   "license": "(MIT AND Apache-2.0)",
   "author": "cueaz",

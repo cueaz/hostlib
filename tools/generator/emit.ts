@@ -227,7 +227,7 @@ const stage = async (api: API, dir: string, entries: Entry[]) => {
         );
       if (surface.globals)
         checks.push(
-          `type Globals${i} = Assert<Exact<keyof import(${specifier}).Globals, ${names(['globalThis', ...surface.globals])}>>;`,
+          `type Globals${i} = Assert<Exact<keyof import(${specifier}).Globals, keyof typeof globalThis | ${names(['globalThis', ...surface.globals])}>>;`,
         );
     }
   }

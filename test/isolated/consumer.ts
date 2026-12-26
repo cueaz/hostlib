@@ -6,16 +6,16 @@
 
 import { Buffer } from '@hostlib/node/buffer';
 import { readFile } from '@hostlib/node/fs/promises';
-import type { GlobalThis as NodeEnvironment } from '@hostlib/node/globals';
+import type { Globals as NodeEnvironment } from '@hostlib/node/globals';
 import { globals as node } from '@hostlib/node/globals';
-import type { GlobalThis as WindowEnvironment } from '@hostlib/web/globals/window';
+import type { Globals as WindowEnvironment } from '@hostlib/web/globals/window';
 import {
   type Request as PageRequest,
   globals as page,
   type RequestInit,
 } from '@hostlib/web/globals/window';
 import { globals as worker } from '@hostlib/web/globals/worker';
-import type { GlobalThis as WorkerEnvironment } from '@hostlib/workerd/globals';
+import type { Globals as WorkerEnvironment } from '@hostlib/workerd/globals';
 
 const options: RequestInit = { method: 'GET' };
 const request: PageRequest = new page.Request('/', options);

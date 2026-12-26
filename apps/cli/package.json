@@ -1,6 +1,6 @@
 {
   "name": "hostlib",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "description": "Generate and check isolated TypeScript APIs for Node.js, browsers and Workers",
   "license": "MIT",
   "author": "cueaz",

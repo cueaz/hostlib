@@ -11,6 +11,5 @@ export type CommonJS = Pick<typeof Scope, "__dirname" | "__filename" | "exports"
 export type Globals = Omit<typeof Scope, keyof CommonJS | "global" | "default"> & {
   readonly globalThis: Globals;
   readonly global: Globals;
-};
-export type GlobalThis = Globals & typeof globalThis;
+} & import('./_internal/environment.cjs').ECMAScriptGlobals;
 export declare const globals: Globals;

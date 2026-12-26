@@ -1,6 +1,6 @@
 {
   "name": "@hostlib/web",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "description": "Module-scoped Window, Worker and AudioWorklet APIs",
   "license": "(MIT AND Apache-2.0)",
   "author": "cueaz",

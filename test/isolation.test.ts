@@ -46,7 +46,7 @@ it('marks maintained sources after any shebang', () => {
 it('keeps upstream notices and marks generated code consistently', () => {
   for (const file of outputs.filter((name) => /\.(?:js|cts|ts)$/.test(name))) {
     const text = readFileSync(file, 'utf8');
-    if (file.endsWith('.js') || file.endsWith('environment.d.ts')) {
+    if (file.endsWith('.js') || /environment\.d\.c?ts$/.test(file)) {
       expect(text.startsWith(banner()), file).toBe(true);
       continue;
     }

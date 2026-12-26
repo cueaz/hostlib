@@ -27,14 +27,7 @@ import { options, validate } from './program.ts';
 const verifyFacade = (checker: Checker, file: SourceFile, entry: Entry) => {
   if (!entry.projection) return;
   const ids: Identifier[] = [];
-  for (const [index, s] of file.statements.entries()) {
-    // Original namespaces such as WebAssembly are module-local. The
-    // generated portion may never augment another module or a global scope.
-    if (
-      isNamespaceExportDeclaration(s) ||
-      (index >= entry.projection.statements && isModuleDeclaration(s))
-    )
-      throw new Error(`Unexpected ambient exposure in ${entry.path}`);
+  for (const s of file.statements) {
     if (isVariableStatement(s)) {
       for (const d of s.declarationList.declarations)
         if (isIdentifier(d.name)) ids.push(d.name);
@@ -68,7 +61,10 @@ const verifyFacade = (checker: Checker, file: SourceFile, entry: Entry) => {
   const members = new Map(
     scope.getProperties().map((member) => [member.name, member]),
   );
-  const exposed = globals.getProperties();
+  const hostKeys = new Set(['globalThis', ...entry.surface.globals!]);
+  const exposed = globals
+    .getProperties()
+    .filter((property) => hostKeys.has(property.name));
   const expected = exposed.map(
     (member) => members.get(member.name) ?? binding(member.name),
   );
@@ -94,7 +90,9 @@ export const verify = (
   entries: Entry[],
 ) => {
   using program = api.createProgram([probe], options);
-  validate(program);
+  const profiles = new Map(
+    entries.map((entry) => [published.get(entry.path), entry]),
+  );
   const allowed = new Set([probe, ...published.values()]);
   for (const entry of entries)
     for (const file of entry.support?.keys() ?? [])
@@ -102,6 +100,20 @@ export const verify = (
   for (const filename of program.getSourceFileNames()) {
     if (allowed.has(filename)) {
       const input = program.getSourceFile(filename)!;
+      const entry = profiles.get(filename);
+      // Reject scope changes before checking inferred types. A leaked
+      // binding would also alter every keyof typeof globalThis assertion.
+      for (const [i, s] of input.statements.entries()) {
+        if (
+          isNamespaceExportDeclaration(s) ||
+          (isModuleDeclaration(s) &&
+            ((entry?.projection && i >= entry.projection.statements) ||
+              (isIdentifier(s.name) && s.name.text === 'global')))
+        )
+          throw new Error(
+            `Unexpected ambient exposure in ${entry?.path ?? filename}`,
+          );
+      }
       if (
         input.libReferenceDirectives.length ||
         input.referencedFiles.length ||
@@ -118,6 +130,7 @@ export const verify = (
     )
       throw new Error(`Unexpected declaration dependency: ${filename}`);
   }
+  validate(program);
   const checker = program.getProject().checker;
   if (checker.getAmbientModules().length)
     throw new Error('Unexpected ambient modules in generated packages');

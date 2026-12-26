@@ -43,7 +43,7 @@ await worker.clients.claim();
 
 Use an ESM TypeScript project with `module: "nodenext"` and a matching
 runtime. For strict isolation, use `types: []` and only ECMAScript libraries.
-A generated `GlobalThis` retains any ambient types already in your program.
+The generated `Globals` includes the selected host and ECMAScript globals.
 
 Web defaults to Window. Pass the final segment of a Web profile from
 `hostlib list` to select another environment. Node defaults to the installed
