@@ -196,8 +196,8 @@ catalogs:
       specifier: 1.0.31
       version: 1.0.31
     '@types/node':
-      specifier: 26.6.11
-      version: 26.6.11
+      specifier: 26.6.12
+      version: 26.6.12
     '@typescript/dom-lib-generator':
       specifier: https://codeload.github.com/microsoft/TypeScript-DOM-lib-generator/tar.gz/45f02a64c57643ab8eb0465d6fa2dde68a8903d0
       version: https://codeload.github.com/microsoft/TypeScript-DOM-lib-generator/tar.gz/45f02a64c57643ab8eb0465d6fa2dde68a8903d0
@@ -264,7 +264,7 @@ importers:
         version: 1.0.31
       '@types/node':
         specifier: 'catalog:'
-        version: 26.6.11
+        version: 26.6.12
       node22:
         specifier: 'catalog:'
         version: '@types/node@22.20.8'
@@ -445,8 +445,8 @@ packages:
   '@types/node@24.19.5':
     resolution: {integrity: sha512-ec/rFZqAUZi/EC7ULlCz+5PA1LhVyJRuKosNWxIwxqmTBl2s3HrNfHePxJboPKzzjPl4POoSp1b0bSyrjz2sRQ==}
 
-  '@types/node@26.6.11':
-    resolution: {integrity: sha512-uUyQ2XLEz+EXh34lmS3GhKrkqn/8FU7KUiKRpk347At2bmnMVWss45yz8b4FG/tUtmV1tV/+TVkITItPROyeeQ==}
+  '@types/node@26.6.12':
+    resolution: {integrity: sha512-h66s0eBOU3ft10iH445vz5xkINr7pxStqYUwrKDsTPlSFX8cpr95NvPL7//EXRZSWHAS5lhQMp+sRWO5a3teXg==}
 
   '@typescript/dom-lib-generator@https://codeload.github.com/microsoft/TypeScript-DOM-lib-generator/tar.gz/45f02a64c57643ab8eb0465d6fa2dde68a8903d0':
     resolution: {gitHosted: true, integrity: sha512-XaUCDH0X8LfuL03UrvEjgebUzpVYwnJ70syZl/8sUO1IwPDvbCJTWmOaY9JdLJAWdAM1LSwCRUnMtTk3j1Kejw==, tarball: https://codeload.github.com/microsoft/TypeScript-DOM-lib-generator/tar.gz/45f02a64c57643ab8eb0465d6fa2dde68a8903d0}
@@ -730,7 +730,7 @@ snapshots:
     dependencies:
       undici-types: 7.24.6
 
-  '@types/node@26.6.11':
+  '@types/node@26.6.12':
     dependencies:
       undici-types: 8.9.0
 

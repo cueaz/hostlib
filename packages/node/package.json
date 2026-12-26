@@ -1,6 +1,6 @@
 {
   "name": "@hostlib/node",
-  "version": "26.6.1",
+  "version": "26.6.2",
   "description": "Import Node.js built-ins and globals without enabling project-wide Node types",
   "keywords": [
     "typescript",

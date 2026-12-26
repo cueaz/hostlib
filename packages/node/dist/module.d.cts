@@ -1,6 +1,6 @@
 /**
  * @license
- * Adapted by hostlib from @types/node@26.6.11
+ * Adapted by hostlib from @types/node@26.6.12
  * Copyright (c) Microsoft Corporation.
  * SPDX-License-Identifier: MIT
  * See dist/LICENSES/node.txt and dist/LICENSES/node-docs.txt in the package.
@@ -476,8 +476,8 @@ declare namespace Module {
         interface SourceMapPayload {
             file: string;
             version: number;
-            sources: string[];
-            sourcesContent: string[];
+            sources: Array<string | null>;
+            sourcesContent: Array<string | null>;
             names: string[];
             mappings: string;
             sourceRoot: string;
