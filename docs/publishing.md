@@ -57,6 +57,34 @@ metadata, publishes missing versions and verifies SHA-512 and the downloaded
 bytes. GitHub releases follow successful verification. One workflow runs at
 a time. A rejected push is retried from the new head on a later run.
 
+## Maintainer changes
+
+Every push to main checks that the generated files match a clean build.
+For each package and Node line, the workflow compares its manifest and
+distribution with the last tagged version. It skips coverage reports,
+documentation, tests and changes whose final diff is empty. Commit sources
+and generated files together. The strongest conventional commit touching
+those paths since the tag determines the bump.
+
+| Commit | Web and CLI | Node and workerd |
+| --- | --- | --- |
+| `fix`, `perf`, `revert` | patch | patch |
+| `feat` | minor | patch within the upstream line |
+| `!` or a breaking change footer | major | explicit migration required |
+
+For a breaking migration across aligned lines, set the affected manifest
+versions and maintenance entries in `packages/node/versions.json`, including
+the CLI version for the bundled index, then run `pnpm build`. The patch
+number on an aligned line identifies a hostlib revision and cannot signal
+a breaking change. Document the migration before merging.
+
+Ordinary host bumps also refresh the CLI index and increment its patch
+unless the CLI already needs a larger bump. The same workflow builds and
+publishes both maintainer and upstream changes. No release-please PR is
+required. Scheduled jobs also check for missed maintainer changes before
+resolving new dependencies. Use `authored` to rerun version selection.
+Use `retry` for versions already recorded in the repository.
+
 ## Rehearsal
 
 Run `HOSTLIB_CANDIDATES=dist/artifacts pnpm test:pack`, followed by

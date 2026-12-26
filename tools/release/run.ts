@@ -6,6 +6,7 @@
 
 import { execFileSync } from 'node:child_process';
 import { appendFileSync } from 'node:fs';
+import { authored } from './authored.ts';
 import { pending, synchronize } from './plan.ts';
 import { nodeVersions, read } from './upstream.ts';
 
@@ -13,10 +14,13 @@ const tags = new Set(
   execFileSync('git', ['tag', '--list'], { encoding: 'utf8' }).split('\n'),
 );
 const mode = process.argv[2] ?? 'retry';
+if (!['verify', 'retry', 'authored', 'node', 'web', 'workerd'].includes(mode))
+  throw new Error('Unknown release mode');
 // Bootstrap together, then retry only the current host on scheduled runs.
 const outstanding = () => {
   const all = pending(tags);
   if (
+    mode === 'authored' ||
     mode === 'verify' ||
     mode === 'retry' ||
     all.some((item) => item.bootstrap)
@@ -27,12 +31,11 @@ const outstanding = () => {
   );
 };
 const waiting = outstanding();
+const run = !waiting.length && mode !== 'verify' && mode !== 'retry';
+const manual = run && !pending(tags).length && authored(tags);
 const changed =
-  mode !== 'verify' &&
-  mode !== 'retry' &&
-  !waiting.length &&
-  (await synchronize(mode));
-const plan = changed ? outstanding() : waiting;
+  manual || (run && mode !== 'authored' && (await synchronize(mode)));
+const plan = manual ? pending(tags) : changed ? outstanding() : waiting;
 const lines = [
   ...Object.keys(read(nodeVersions)),
   read('packages/node/package.json').version.split('.')[0],

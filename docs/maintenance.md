@@ -147,10 +147,10 @@ runtime tests from the recorded lines. A new line must pass the same
 consumer and runtime checks. Changes to the standard Worker date or flags
 require explicit review.
 
-For a maintainer-authored release, update the package version in the same
-change and run `pnpm build`. Use `packages/node/versions.json` for maintenance
-lines. The scheduled reconciler processes outstanding versions before new
-updates. See [Publishing](publishing.md).
+For maintainer changes, run `pnpm build` and commit the generated files with
+the implementation. Use a conventional commit describing the shipped change.
+The [release workflow](publishing.md#maintainer-changes) calculates versions
+on main. Keep explicit version edits for reviewed migrations.
 
 ## Licensing
 
