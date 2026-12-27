@@ -1,6 +1,6 @@
 {
   "name": "@hostlib/workerd",
-  "version": "5.20261223.0",
+  "version": "5.20261223.1",
   "description": "Import Cloudflare Workers APIs and handler types without project-wide Worker globals",
   "keywords": [
     "typescript",
