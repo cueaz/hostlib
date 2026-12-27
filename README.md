@@ -1,82 +1,81 @@
 # hostlib
 
-Import browser, worker, and Node.js APIs per file without adding `DOM` to
-`lib` or `node` to `types` in your `tsconfig.json`.
+Import browser, worker, and Node.js APIs per file in TypeScript without
+adding `DOM` to `lib` or `node` to `types` in your `tsconfig.json`.
 
-A page and a worker can share one TypeScript project. Only the page has a
-`document`. If you enable DOM types for the whole project, TypeScript can
-accept `document.title` in the worker too.
+A browser page has a `document`. A web worker doesn't. If they share a
+`tsconfig.json` with `DOM` enabled, TypeScript accepts `document.title` in
+both files.
 
-With hostlib, the import tells your editor which APIs to offer. The worker
-can report progress, and the page can display it.
+With hostlib, you can keep one TypeScript project and get different
+completions in each file. TypeScript accepts `page.document` and reports
+an error on `worker.document`, even with `DOM` enabled.
 
-**`indexer.ts` · Dedicated worker**
+```sh
+npm install @hostlib/web
+```
+
+Here a worker counts the words in a draft. The page displays the count
+in the browser tab.
 
 ```ts
+// worker.ts
 import { globals as worker } from '@hostlib/web/globals/dedicated-worker';
 
-export const reportProgress = (percent: number) => {
-  worker.postMessage(percent);
-  // worker.document.title = 'Indexing'; // Type error: no document here.
+worker.onmessage = ({ data }) => {
+  if (typeof data === 'string') {
+    worker.postMessage(data.match(/\S+/g)?.length ?? 0);
+  }
 };
 ```
-
-**`page.ts` · Browser page**
 
 ```ts
-import { globals as page, type Worker } from '@hostlib/web/globals/window';
+// page.ts
+import { globals as page } from '@hostlib/web/globals/window';
 
-export const showProgress = (indexer: Worker) => {
-  indexer.onmessage = ({ data }) => {
-    if (typeof data === 'number') page.document.title = `Indexing ${data}%`;
-  };
+const counter = new page.Worker('./worker.js', { type: 'module' });
+
+counter.onmessage = ({ data }) => {
+  page.document.title = `${data} words`;
 };
+
+counter.postMessage('A work in progress');
 ```
 
-The worker profile rejects `worker.document` even if DOM types are enabled.
-To catch **bare** `document` references too, [start with ECMAScript globals
-only](#configure-typescript).
+Bundle both files as ES modules and serve `page.js` and `worker.js` next
+to the HTML page. Load `page.js` with `<script type="module" src="./page.js"></script>`.
+The tab title changes to `4 words`.
+
+## Packages
+
+Install only the packages your project uses. The CLI is optional.
+
+| Package | Provides | Install |
+| --- | --- | --- |
+| [@hostlib/web](packages/web/README.md) | Browser pages, workers, and audio worklets | `npm install @hostlib/web` |
+| [@hostlib/node](packages/node/README.md) | Node.js globals and built-in modules | `npm install @hostlib/node@24` |
+| [@hostlib/workerd](packages/workerd/README.md) | Cloudflare Workers APIs | `npm install @hostlib/workerd` |
+| [hostlib](apps/cli/README.md) | API search and code generation | `npm install -D hostlib` |
 
 ## When to use hostlib
 
-- **Several runtimes share a project.** Give each entry point the completions
-  for its runtime without maintaining a separate tsconfig for each one.
-- **A library has a portable core.** Let a [Node.js adapter](#read-a-file-in-nodejs)
-  read a file and pass a string to a parser that also runs in the browser.
-- **Two hosts define the same type name.** Refer to the [browser and Cloudflare
-  versions of `Request`](#compare-two-request-types) in the same file without
-  merging their declarations.
+Use hostlib when several runtimes share a TypeScript project, when a
+[portable library](#nodejs) needs a small platform-specific adapter, or
+when you need [two versions of the same type](#sharing-types-across-runtimes)
+in one file. If every file runs in the same environment, the standard
+global types may already cover your needs.
 
-If every file runs in the same environment, its standard global types may
-already cover your needs.
+At runtime, `globals` is the current `globalThis`. The import path tells
+TypeScript which APIs to expect. It doesn't change where the code runs.
 
-**You choose the profile.** At runtime, `globals` is the current `globalThis`.
-Importing the window profile in a worker can make `page.document` type-check,
-but it cannot create a document. To forbid that import, use a lint rule or
-enforce a boundary between entry points in your build.
+## Configure TypeScript
 
-## Getting started
+You can adopt hostlib one file at a time. Existing globals stay in scope.
+For example, with `DOM` enabled, a worker can still refer to `document`
+directly. To catch that mistake too, start with only ECMAScript globals.
 
-Install only the packages you need. The page and worker example above
-uses `@hostlib/web` alone.
-
-| Package | Use it to | Install |
-| --- | --- | --- |
-| [@hostlib/web](packages/web/README.md) | Type browser pages, workers, and audio worklets | `npm install @hostlib/web` |
-| [@hostlib/node](packages/node/README.md) | Use Node.js built-ins and globals in server modules | `npm install @hostlib/node@24` |
-| [@hostlib/workerd](packages/workerd/README.md) | Write Cloudflare Workers with typed bindings | `npm install @hostlib/workerd` |
-| [hostlib](apps/cli/README.md) | Find APIs and generate project-specific entry points | `npm install -D hostlib` |
-
-The libraries ship as ESM with TypeScript declarations.
-For Node.js, match the package major to your runtime. The example installs
-the Node.js 24 declarations. Imports such as `@hostlib/node/fs` stay the
-same across supported majors.
-
-### Configure TypeScript
-
-For the page and worker example, use these settings in an ESM project
-(`"type": "module"` in `package.json` or `.mts` files). Keep your existing
-module settings if your bundler already resolves package exports.
+For an ESM project with `"type": "module"` in `package.json`, the page and
+worker above can share this `tsconfig.json`.
 
 ```json
 {
@@ -90,68 +89,32 @@ module settings if your bundler already resolves package exports.
 }
 ```
 
-`lib` selects the built-in declarations. `types` controls automatic inclusion
-of installed type packages. You can migrate one file at a time while keeping
-your current settings. Any ambient declarations still loaded by the project
-remain visible to every file.
+The `lib` setting selects the built-in declarations. `"types": []` disables
+automatic inclusion of installed `@types` packages. If you use a bundler,
+keep your existing module settings.
 
-For projects importing `@hostlib/node`, set `"lib": ["ES2025", "ESNext.Disposable"]`
-to include Float16 arrays and disposal protocols. You can keep your existing
-emit target. No hostlib import adds standard libraries to your project.
+## Examples
 
-## Choose an import
+### Node.js
 
-Use `@hostlib/<host>/globals` for the global object. Web has multiple realms,
-so add a profile after `globals/`. Native modules keep their own paths.
-
-| Where the code runs | Import from |
-| --- | --- |
-| Browser page | `@hostlib/web/globals/window` |
-| Combined worker APIs | `@hostlib/web/globals/worker` |
-| Dedicated worker | `@hostlib/web/globals/dedicated-worker` |
-| Shared worker | `@hostlib/web/globals/shared-worker` |
-| Service worker | `@hostlib/web/globals/service-worker` |
-| Audio worklet | `@hostlib/web/globals/audio-worklet` |
-| Node.js globals | `@hostlib/node/globals` |
-| Node.js built-ins | Replace `node:` with `@hostlib/node/` |
-| Cloudflare Workers | `@hostlib/workerd/globals`, `@hostlib/workerd/cloudflare/workers` |
-
-Prefer the specific worker profile when you know the worker kind. The
-combined profile includes APIs that some workers lack. hostlib supplies no
-polyfills. Native module imports preserve the original functions and classes.
-
-### Compare two Request types
-
-Cloudflare exposes an optional `cf` property on its request type. The
-browser declaration has no such property. You can check the difference
-without importing either runtime.
-
-```ts
-import type { Request as BrowserRequest } from '@hostlib/web/globals/window';
-import type { Request as WorkerRequest } from '@hostlib/workerd/globals';
-
-type WorkerOnlyKeys = Exclude<keyof WorkerRequest, keyof BrowserRequest>;
-export const cloudflareKey: WorkerOnlyKeys = 'cf';
-```
-
-Both imports disappear from the emitted JavaScript. Aliases keep the names
-distinct in this file. TypeScript still checks assignments by structure, so
-different names alone do not make two types incompatible.
-
-### Read a file in Node.js
+A Markdown parser can run in the browser and on the server. Only the server
+needs to know how to read a file.
 
 ```ts
 import { readFile } from '@hostlib/node/fs/promises';
 
-export const readText = (path: string) => readFile(path, 'utf8');
-export const readBytes = (path: string) => readFile(path);
+export const loadMarkdown = (path: string) => readFile(path, 'utf8');
 ```
 
-The first function returns a promise for a string. The second returns a
-promise for a Buffer. See [Node.js](packages/node/README.md) for file handles,
-cancellation, and runtime compatibility.
+Pass the resulting string to the parser. You get the native
+`node:fs/promises` function without adding `node` to `types` or introducing
+`process` and `Buffer` as globals in the parser.
 
-### Serve a Cloudflare Worker
+Match the package major to your Node.js version. The install command above
+targets Node.js 24. For Node.js declarations, use
+`"lib": ["ES2025", "ESNext.Disposable"]`. You can keep your existing `target`.
+
+### Cloudflare Workers
 
 ```ts
 import { globals, type ExportedHandler } from '@hostlib/workerd/globals';
@@ -163,18 +126,54 @@ export default {
 } satisfies ExportedHandler<{ GREETING: string }>;
 ```
 
-Configure the `GREETING` binding in your deployment. See
-[Cloudflare Workers](packages/workerd/README.md) for class-based handlers.
+Set the `GREETING` binding in your Worker configuration.
 
-## Find an API
+### Sharing types across runtimes
+
+The browser and Cloudflare both have a `Request`. Cloudflare's version
+also carries request metadata in `cf`. You can use both declarations in
+the same file.
+
+```ts
+import type { Request as BrowserRequest } from '@hostlib/web/globals/window';
+import type { Request as CloudflareRequest } from '@hostlib/workerd/globals';
+
+export const requestUrl = (request: BrowserRequest | CloudflareRequest) =>
+  request.url;
+
+export const metadata = (request: CloudflareRequest) => request.cf;
+```
+
+Neither import adds JavaScript to your bundle.
+
+## Import paths
+
+| Environment | Import from |
+| --- | --- |
+| Browser page | `@hostlib/web/globals/window` |
+| Dedicated worker | `@hostlib/web/globals/dedicated-worker` |
+| Shared worker | `@hostlib/web/globals/shared-worker` |
+| Service worker | `@hostlib/web/globals/service-worker` |
+| Audio worklet | `@hostlib/web/globals/audio-worklet` |
+| Combined worker APIs | `@hostlib/web/globals/worker` |
+| Node.js globals | `@hostlib/node/globals` |
+| Node.js built-ins | Replace `node:` with `@hostlib/node/` |
+| Cloudflare Workers | `@hostlib/workerd/globals`, `@hostlib/workerd/cloudflare/workers` |
+
+Choose the specific worker type when you know it. The combined declarations
+include APIs that some workers lack. Importing a profile doesn't polyfill
+missing APIs. If worker code must never import the window profile, enforce
+that boundary with a lint rule.
+
+## CLI
+
+Use the [CLI](apps/cli/README.md) to find an import or compare
+two environments.
 
 ```sh
 npx hostlib find FileHandle
 npx hostlib diff web/globals/window web/globals/service-worker
 ```
-
-The [CLI](apps/cli/README.md) can also generate a typed entry point for
-each environment and check it in CI. Direct imports work without the CLI.
 
 ## License
 
