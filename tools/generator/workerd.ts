@@ -34,7 +34,6 @@ import { analyze, type Entry } from './graph.ts';
 import { auditGlobals, auditWorker } from './inventory.ts';
 import { attribution } from './notices.ts';
 import { options, validate } from './program.ts';
-import profileDefaults from './standard.json' with { type: 'json' };
 
 const metadata = (name: string) =>
   JSON.parse(
@@ -53,7 +52,10 @@ export type Profile = {
   compatibilityFlags: string[];
   experimental?: boolean;
 };
-export const standard: Profile = profileDefaults;
+export const standard: Profile = {
+  compatibilityDate: date,
+  compatibilityFlags: [],
+};
 export const validateProfile = (profile: Profile) => {
   const { compatibilityDate: day, compatibilityFlags: flags } = profile;
   if (
@@ -135,6 +137,8 @@ export default { async test(){
 }};`,
     { 'generator.mjs': worker },
     {
+      // workerd's types/scripts/config.capnp specifies the execution ABI of
+      // generator.mjs. The request path above selects the consumer's date.
       compatibilityDate: '2024-01-01',
       compatibilityFlags: ['nodejs_compat', 'rtti_api'],
     },

@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: MIT
  */
 
-import { strictEqual } from 'node:assert';
+import { deepStrictEqual, match } from 'node:assert';
 import { execFileSync } from 'node:child_process';
 import {
   copyFileSync,
@@ -17,19 +17,30 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { catalogRow } from './release/upstream.ts';
 
-// Exercise real published inputs without rewriting the maintainer's checkout.
-// Pin the adjacent versions so a network update cannot change the test case.
-const cases: Record<string, Record<string, string>> = {
-  node: { '@types/node': '26.6.10' },
-  web: { '@mdn/browser-compat-data': '8.1.12' },
-  workerd: {
-    '@cloudflare/workers-types': '5.20261216.1',
-    workerd: '1.20261216.1',
-  },
-};
-const host = process.argv[2] ?? '';
-if (!Object.hasOwn(cases, host))
+// Replay a complete previously committed input tuple. Never mix a DOM
+// generator with another revision's IDL or run historical project scripts.
+const host = process.argv[2];
+if (host !== 'node' && host !== 'web' && host !== 'workerd')
   throw new Error('Expected web, node or workerd');
+const previousInputs = (name: 'web' | 'workerd') => {
+  const file = `packages/${name}/dist/versions.json`;
+  const current = JSON.parse(readFileSync(file, 'utf8')).inputs;
+  const git = (...args: string[]) =>
+    execFileSync('git', args, { encoding: 'utf8' }).trim();
+  for (const sha of git(
+    'log',
+    '--first-parent',
+    '--format=%H',
+    '--',
+    file,
+  ).split('\n')) {
+    const { inputs } = JSON.parse(git('show', `${sha}:${file}`));
+    if (name === 'workerd' && inputs?.workerd === current.workerd) continue;
+    if (inputs && JSON.stringify(current) !== JSON.stringify(inputs))
+      return inputs as Record<string, unknown>;
+  }
+  throw new Error(`No previous ${name} inputs. Fetch the full main history.`);
+};
 using workspace = mkdtempDisposableSync(join(tmpdir(), 'hostlib-matrix-'));
 const cwd = workspace.path;
 const paths = execFileSync('git', ['ls-files', '-z'], { encoding: 'utf8' })
@@ -40,53 +51,59 @@ for (const path of paths) {
   mkdirSync(dirname(dest), { recursive: true });
   copyFileSync(path, dest);
 }
-// This historical binary predates the public compatibility contract.
-if (host === 'workerd') {
-  writeFileSync(
-    join(cwd, 'tools/generator/standard.json'),
-    JSON.stringify({ compatibilityDate: '2026-12-16', compatibilityFlags: [] }),
+if (host === 'node') {
+  execFileSync('pnpm', ['install', '--ignore-scripts', '--frozen-lockfile'], {
+    cwd,
+    stdio: 'inherit',
+  });
+  execFileSync(process.execPath, ['test/lifecycle.ts'], {
+    cwd,
+    stdio: 'inherit',
+  });
+} else {
+  const inputs = previousInputs(host);
+  const file = join(cwd, 'pnpm-workspace.yaml');
+  const catalog = readFileSync(file, 'utf8').split('\n');
+  const names =
+    host === 'workerd'
+      ? ['workerd', '@cloudflare/workers-types']
+      : Object.keys(
+          JSON.parse(readFileSync('tools/dom/package.json', 'utf8'))
+            .devDependencies,
+        );
+  for (const name of names) {
+    const index = catalogRow(catalog, name);
+    const version = inputs[name];
+    if (typeof version !== 'string')
+      throw new Error(`Missing previous ${name} version`);
+    const generator = name === '@typescript/dom-lib-generator';
+    match(version, generator ? /^[0-9a-f]{40}$/ : /^\d+\.\d+\.\d+$/);
+    catalog[index] = catalog[index]!.replace(
+      generator ? /[0-9a-f]{40}$/ : /\d+\.\d+\.\d+$/,
+      version,
+    );
+  }
+  writeFileSync(file, catalog.join('\n'));
+  const run = (...args: string[]) =>
+    execFileSync('pnpm', args, { cwd, stdio: 'inherit' });
+  run('install', '--ignore-scripts', '--no-frozen-lockfile');
+  execFileSync(process.execPath, ['tools/supply.ts'], {
+    cwd,
+    stdio: 'inherit',
+  });
+  run('build');
+  const metadata = JSON.parse(
+    readFileSync(join(cwd, 'packages', host, 'dist/versions.json'), 'utf8'),
   );
-}
-const nodeMajor = JSON.parse(
-  readFileSync(join(cwd, 'packages/node/package.json'), 'utf8'),
-).version.split('.')[0];
-const maintained = host === 'node' && nodeMajor !== '26';
-const file = join(cwd, 'pnpm-workspace.yaml');
-const catalog = readFileSync(file, 'utf8').split('\n');
-for (const [name, version] of Object.entries(cases[host]!)) {
-  const key = maintained ? 'node26' : name;
-  const index = catalogRow(catalog, key);
-  const label = catalog[index]!.split(': ')[0]!;
-  catalog[index] =
-    `${label}: ${maintained ? 'npm:@types/node@' : ''}${version}`;
-}
-writeFileSync(file, catalog.join('\n'));
-const run = (...args: string[]) =>
-  execFileSync('pnpm', args, { cwd, stdio: 'inherit' });
-run('install', '--ignore-scripts', '--no-frozen-lockfile');
-execFileSync(process.execPath, ['tools/supply.ts'], { cwd, stdio: 'inherit' });
-run('build');
-const metadata = JSON.parse(
-  readFileSync(
-    join(
-      cwd,
-      'packages',
-      host,
-      maintained ? 'lines/26' : '',
-      'dist/versions.json',
+  deepStrictEqual(metadata.inputs, inputs);
+  const snapshot = 'apps/cli/dist/coverage.json';
+  const diff = JSON.parse(
+    execFileSync(
+      process.execPath,
+      ['tools/release/compare.ts', snapshot, resolve(snapshot)],
+      { cwd, encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 },
     ),
-    'utf8',
-  ),
-);
-for (const [name, value] of Object.entries(cases[host]!))
-  strictEqual(metadata.inputs[name], value);
-const snapshot = 'apps/cli/dist/coverage.json';
-const diff = JSON.parse(
-  execFileSync(
-    process.execPath,
-    ['tools/release/compare.ts', snapshot, resolve(snapshot)],
-    { cwd, encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 },
-  ),
-);
-console.log(host, metadata.inputs, JSON.stringify(diff, null, 2));
-run('test:pack');
+  );
+  console.log(host, metadata.inputs, JSON.stringify(diff, null, 2));
+  run('test:pack');
+}

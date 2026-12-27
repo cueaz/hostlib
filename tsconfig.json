@@ -15,7 +15,6 @@
     "tools/release/*.ts",
     "tools/dom/*.ts",
     "tools/generator/**/*.ts",
-    "tools/generator/standard.json",
     "test/*.ts"
   ],
   "references": [{ "path": "./test/isolated" }, { "path": "./test/dom" }]

@@ -40,7 +40,12 @@ const lines = [
   ...Object.keys(read(nodeVersions)),
   read('packages/node/package.json').version.split('.')[0],
 ];
-const result = { changed, plan, lines };
+const result = {
+  changed,
+  plan,
+  lines,
+  runtime: mode === 'verify' || mode === 'node',
+};
 console.log(result);
 if (process.env.GITHUB_STEP_SUMMARY)
   appendFileSync(

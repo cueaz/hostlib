@@ -88,7 +88,7 @@ export const aligned = (version: string, upstream: string) => {
     throw new Error('Upstream version regression');
   return bump(version, false);
 };
-export const synchronize = async (host: string) => {
+export const synchronize = async (host: string, refresh = update) => {
   using tmp = mkdtempDisposableSync(join(tmpdir(), 'hostlib-previous-'));
   write(join(tmp.path, 'package.json'), { type: 'module' });
   const primary = read('packages/node/package.json').version;
@@ -100,7 +100,7 @@ export const synchronize = async (host: string) => {
   for (const [key, path] of old)
     if (key !== 'cli')
       cpSync(`${path}/dist`, join(tmp.path, key, 'dist'), { recursive: true });
-  if (!(await update(host))) return false;
+  if (!(await refresh(host))) return false;
   pnpm('install', '--ignore-scripts', '--no-frozen-lockfile');
   audit(
     execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(),
@@ -109,13 +109,31 @@ export const synchronize = async (host: string) => {
   const active = read('packages/node/package.json').version;
   const moved = primary !== active;
   const next = profiles(active, read('apps/cli/dist/coverage.json').profiles);
-  const report = compareCoverage(before, next);
   const lines = read(nodeVersions);
+  const retired = [...old.keys()].filter(
+    (key) => /^node\d+$/.test(key) && !Object.hasOwn(lines, key.slice(4)),
+  );
+  if (retired.length && host !== 'node')
+    throw new Error('Unexpected Node retirement');
+  for (const key of retired) {
+    const prefix = `node/v${key.slice(4)}/`;
+    for (const profile of Object.keys(before))
+      if (profile.startsWith(prefix)) delete before[profile];
+    if (Object.keys(next).some((path) => path.startsWith(prefix)))
+      throw new Error(`Stale retired profile ${key}`);
+  }
+  const report = compareCoverage(before, next);
   const planned: string[] = [];
   for (const [key, dir] of packages()) {
     if (key === 'cli' || (key === 'node' && moved)) continue;
     const baseline =
       moved && key === `node${primary.split('.')[0]}` ? 'node' : key;
+    if (!old.has(baseline)) {
+      if (host !== 'node' || !/^node\d+$/.test(key))
+        throw new Error(`Unexpected new package ${key}`);
+      planned.push(key);
+      continue;
+    }
     const previous = join(tmp.path, baseline);
     if (JSON.stringify(inputs(previous)) === JSON.stringify(inputs(dir)))
       continue;
@@ -168,11 +186,13 @@ export const synchronize = async (host: string) => {
     throw new Error(
       `Review required: ${JSON.stringify(report.issues.slice(0, 50))}`,
     );
-  if (!planned.length && !moved)
+  if (!planned.length && !moved && !retired.length)
     throw new Error('Catalog changed without updated inputs');
   write(nodeVersions, lines);
   const cli = read('apps/cli/package.json');
-  cli.version = bump(cli.version, report.added || moved);
+  cli.version = retired.length
+    ? `${Number(cli.version.split('.')[0]) + 1}.0.0`
+    : bump(cli.version, report.added || moved);
   write('apps/cli/package.json', cli);
   pnpm('build');
   return true;

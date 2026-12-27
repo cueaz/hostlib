@@ -143,11 +143,13 @@ was selected or that every compatibility date behaves the same way.
 The upgrade fixtures exercise a new nested Node module, reformatted and
 reordered Web registrations, and Cloudflare namespace renames and merged
 interfaces. They also exercise failures for unrecognized source structures.
-The CI matrix also installs independently pinned releases in temporary
-workspaces. Each job changes one host, confirms the resolved versions,
-compares coverage and runs the complete consumer pack test. Reproduce
-with `node tools/matrix.ts web`, `node tools/matrix.ts node` or
-`node tools/matrix.ts workerd`. Refresh the pins periodically.
+The Web and workerd matrix jobs replay the preceding distinct input set
+from first-parent history using the current generator. Use a full checkout
+for `node tools/matrix.ts web` and `node tools/matrix.ts workerd`.
+The Node job runs `node tools/matrix.ts node` in a disposable repository.
+It promotes a real upstream major, validates the staged changes, installs
+the packed releases, rehearses publication and retires older majors.
+The test clock is synthetic. It cannot publish to npm.
 
 ## Reviewing coverage
 
@@ -201,11 +203,22 @@ and minor of `@types/node`. Workerd follows the Workers Types major and
 release date. Each new upstream line starts at patch zero. Hostlib owns
 subsequent patches. The public CLI tracks changes to its bundled index. Internal release comparisons run from `tools/release/compare.ts`.
 
-The Node resolver checks the official release schedule in UTC. A retired
-line retains its last inputs and package. Both CI and publication derive
-runtime tests from the recorded lines. A new line must pass the same
-consumer and runtime checks. Changes to the standard Worker date or flags
-require explicit review.
+The [Node release calendar](https://github.com/nodejs/Release/blob/main/schedule.json)
+determines the supported lines in UTC. Alpha and future lines wait for
+their start date and eligible stable declarations. Current, active LTS and
+maintenance releases participate in the same install and runtime checks.
+An LTS transition alone does not mint an npm version. The daily Node run
+tests the recorded majors even when there are no changes.
+
+After the last supported day, the sync removes the alias, catalog pin,
+generated line and CLI profile together. Removing CLI profiles requires a
+major CLI release. Published npm versions and tags stay available. Missing
+schedule data for an installed major blocks retirement. The build toolchain
+is pinned separately in `.node-version` and reused for privileged release
+steps. Its version does not select the supported runtimes.
+
+The standard Worker profile uses the paired runtime release date with no
+flags. Explicit CLI profiles retain their requested compatibility settings.
 
 For maintainer changes, run `pnpm build` and commit the generated files with
 the implementation. Use a conventional commit describing the shipped change.

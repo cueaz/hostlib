@@ -1,6 +1,6 @@
 /**
  * @license
- * Adapted by hostlib from workerd@1.20261223.1/2026-12-17.d.ts
+ * Adapted by hostlib from workerd@1.20261223.1/2026-12-23.d.ts
  * SPDX-License-Identifier: Apache-2.0
  * See dist/LICENSES/workerd.txt in the package.
  */

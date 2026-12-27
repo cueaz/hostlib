@@ -20,13 +20,13 @@ import {
   compareCoverage,
   compareDeclarations,
 } from '../tools/release/compatibility.ts';
+import { phase, selectLines, supported } from '../tools/release/lifecycle.ts';
 import { aligned, bump, pending } from '../tools/release/plan.ts';
 import {
   candidates,
   catalogRow,
   metadata,
   paired,
-  supported,
   webVersion,
 } from '../tools/release/upstream.ts';
 
@@ -79,7 +79,7 @@ it('preserves the existing major and updates maintained majors independently', (
     [
       '--input-type=module',
       '-e',
-      `import {update} from ${JSON.stringify(resolve('tools/release/upstream.ts'))};await update('node',async()=>['28.0.1','24.2.0'],async()=>({v28:{start:'2000-01-01',end:'2099-12-31'},v24:{start:'2000-01-01',end:'2099-12-31'}}));`,
+      `import {update} from ${JSON.stringify(resolve('tools/release/upstream.ts'))};await update('node',async()=>['28.0.1','26.5.1','24.2.0'],async()=>({v26:{start:'2000-01-01',end:'2099-12-31'},v28:{start:'2000-01-01',end:'2099-12-31'},v24:{start:'2000-01-01',end:'2099-12-31'}}));`,
     ],
     { cwd },
   );
@@ -95,7 +95,8 @@ it('preserves the existing major and updates maintained majors independently', (
 it('resumes incomplete batches without retagging maintenance releases as latest', () => {
   const first = pending(new Set());
   assert.strictEqual(first.filter((p) => p.bootstrap)?.length, 4);
-  assert.strictEqual(first.find((p) => p.key === 'node22')?.distTag, 'node-22');
+  for (const item of first.filter((p) => /^node\d+$/.test(p.key)))
+    assert.strictEqual(item.distTag, `node-${item.version.split('.')[0]}`);
   const tags = new Set(first.map((p) => p.tag));
   assert.deepStrictEqual(pending(tags), []);
   const main = first.find((p) => p.key === 'node')!;
@@ -430,4 +431,59 @@ it('requires a matching source fingerprint for new native constants', () => {
   };
   assert.deepStrictEqual(check(statement), { added: true, issues: [] });
   assert.ok(check('added: string').issues.length);
+});
+
+it('derives runtime stages from UTC dates, including odd majors and a missing maintenance date', () => {
+  const calendar = {
+    v31: {
+      alpha: '2029-11-01',
+      start: '2030-04-01',
+      lts: '2030-10-01',
+      maintenance: '2031-10-01',
+      end: '2033-04-30',
+    },
+  };
+  for (const [day, status] of [
+    ['2029-10-31', 'future'],
+    ['2029-11-01', 'alpha'],
+    ['2030-04-01', 'current'],
+    ['2030-10-01', 'lts'],
+    ['2031-10-01', 'maintenance'],
+    ['2033-04-30', 'maintenance'],
+    ['2033-05-01', 'eol'],
+  ] as const)
+    assert.strictEqual(phase(calendar, '31', day), status);
+  assert.throws(() =>
+    phase(
+      { ...calendar, v31: { ...calendar.v31, lts: '2030-02-30' } },
+      '31',
+      '2031-01-01',
+    ),
+  );
+  const next = {
+    ...calendar,
+    v32: { start: '2031-04-01', lts: '2031-10-01', end: '2034-04-30' },
+    v33: { start: '2032-04-01', end: '2035-04-30' },
+  };
+  const versions = ['33.0.0', '32.1.0', '31.4.0'];
+  assert.deepStrictEqual(
+    [...selectLines(next, '2032-06-01', versions, ['31']).selected.keys()],
+    ['33', '32', '31'],
+  );
+  assert.deepStrictEqual(
+    selectLines(next, '2033-05-01', versions, ['31', '32']).retired,
+    ['31'],
+  );
+  assert.deepStrictEqual(
+    [
+      ...selectLines(next, '2032-06-01', versions.slice(1), [
+        '31',
+      ]).selected.keys(),
+    ],
+    ['32', '31'],
+  );
+  assert.throws(() =>
+    selectLines(next, '2032-06-01', versions.slice(0, 1), ['31']),
+  );
+  assert.throws(() => selectLines(next, '2032-06-01', versions, ['29']));
 });

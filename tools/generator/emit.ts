@@ -302,8 +302,11 @@ export const emit = async (
     await stage(api, dir, entries);
     if (targets.includes('cli')) compileCli(dir);
     const outputs = targets.slice();
-    if (targets.includes('node') && existsSync(join(dir, 'lines/dist')))
+    if (targets.includes('node')) {
+      // Replace the previous tree even when the last maintenance line expires.
+      mkdirSync(join(dir, 'lines/dist'), { recursive: true });
       outputs.push('lines');
+    }
     for (const target of outputs) {
       const dest = destination(target);
       const backup = join(dir, `old-${target}`);

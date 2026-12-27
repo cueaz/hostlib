@@ -15,7 +15,6 @@ import { analyze } from './graph.js';
 import { auditGlobals, auditWorker } from './inventory.js';
 import { attribution } from './notices.js';
 import { options, validate } from './program.js';
-import profileDefaults from './standard.json' with { type: 'json' };
 const metadata = (name) => JSON.parse(readFileSync(new URL(import.meta.resolve(`${name}/package.json`)), 'utf8')).version;
 const version = () => metadata('@cloudflare/workers-types');
 export const release = metadata('workerd');
@@ -26,7 +25,10 @@ const releaseDate = (v) => {
     return { date: `${match[1]}-${match[2]}-${match[3]}`, patch: match[4] };
 };
 export const { date, patch } = releaseDate(release);
-export const standard = profileDefaults;
+export const standard = {
+    compatibilityDate: date,
+    compatibilityFlags: [],
+};
 export const validateProfile = (profile) => {
     const { compatibilityDate: day, compatibilityFlags: flags } = profile;
     if (!/^\d{4}-\d{2}-\d{2}$/.test(day) ||
@@ -77,6 +79,8 @@ export default { async test(){
   if(!response.ok) throw new Error(body);
   console.log(JSON.stringify(body));
 }};`, { 'generator.mjs': worker }, {
+        // workerd's types/scripts/config.capnp specifies the execution ABI of
+        // generator.mjs. The request path above selects the consumer's date.
         compatibilityDate: '2024-01-01',
         compatibilityFlags: ['nodejs_compat', 'rtti_api'],
     });

@@ -10,9 +10,11 @@ import {
   copyFileSync,
   existsSync,
   mkdirSync,
+  readdirSync,
   readFileSync,
   writeFileSync,
 } from 'node:fs';
+import { isBuiltin } from 'node:module';
 import { join } from 'node:path';
 
 const major = process.env.MAJOR!;
@@ -41,10 +43,23 @@ strictEqual(
 );
 copyFileSync('test/node-runtime.ts', join(cwd, 'node-runtime.ts'));
 writeFileSync(join(cwd, 'package.json'), '{"type":"module"}');
-const flags =
-  major === '26'
-    ? ['--experimental-ffi', '--experimental-stream-iter', '--experimental-vfs']
-    : [];
+// Only enable a feature when this binary advertises its flag and the
+// corresponding packaged built-in is unavailable without it.
+const flags = readdirSync(join(dir, 'dist'), {
+  recursive: true,
+  encoding: 'utf8',
+})
+  .filter((file) => file.endsWith('.js'))
+  .map((file) => file.slice(0, -3))
+  .filter(
+    (name) => !isBuiltin(`node:${name}`) && /^[a-z][a-z0-9_/-]*$/.test(name),
+  )
+  .map(
+    (name) =>
+      `--experimental-${name.replaceAll('/', '-').replaceAll('_', '-')}`,
+  )
+  .filter((flag) => process.allowedNodeEnvironmentFlags.has(flag));
+console.log('Runtime flags', flags);
 execFileSync(process.execPath, [...flags, 'node-runtime.ts'], {
   cwd,
   stdio: 'inherit',

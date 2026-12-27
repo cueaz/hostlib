@@ -90,8 +90,8 @@ const text = await readText('package.json', globals.AbortSignal.timeout(5000));
 
 ## Compatibility
 
-Install the major matching your deployment. Node 22, 24 and 26 have
-separate releases of the same package. For example, use
+Install the major matching your deployment. Each supported Node.js major
+has its own release of the same package. For example, use
 `npm install @hostlib/node@24` and keep the same imports when upgrading.
 
 ```ts
@@ -103,6 +103,9 @@ const config = await readFile('config.json', {
   signal: globals.AbortSignal.timeout(5000),
 });
 ```
+
+Current and LTS releases receive updates through the last day of official
+Node.js support. Published versions remain installable after that date.
 
 Each major includes its own Undici types. To use several majors together,
 install an npm alias such as `npm install node22@npm:@hostlib/node@22`

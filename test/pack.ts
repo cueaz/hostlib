@@ -216,22 +216,34 @@ for (const path of runtimes)
   ok(!readFileSync(join(installed('web'), path), 'utf8').includes('import '));
 const coverage = verifyNodePackage(cwd, Object.keys(manifest));
 const example = join(cwd, 'lines.mts');
+const primary = Number(
+  JSON.parse(
+    readFileSync(join(installed('node'), 'package.json'), 'utf8'),
+  ).version.split('.')[0],
+);
+const majors = [...lines, primary];
 writeFileSync(
   example,
-  `import * as fs22 from 'hostlib-node22/fs';
-import { globals as node22 } from 'hostlib-node22/globals';
-import * as fs24 from 'hostlib-node24/fs';
-import { globals as node24 } from 'hostlib-node24/globals';
-
-fs24.mkdtempDisposableSync('cache');
-node24.process.getBuiltinModule('fs').mkdtempDisposableSync('cache');
-// @ts-expect-error Node 22 lacks disposable temporary directories.
-fs22.mkdtempDisposableSync('cache');
-// @ts-expect-error Nested imports must resolve within the same Node line.
-node22.process.getBuiltinModule('fs').mkdtempDisposableSync('cache');
-// @ts-expect-error Versioned subpaths must keep their private scope hidden.
-await import('hostlib-node22/_internal/scope');
-`,
+  majors
+    .map((major) => {
+      const pkg = major === primary ? '@hostlib/node' : `hostlib-node${major}`;
+      const path = major === primary ? 'node/fs' : `node/v${major}/fs`;
+      const disposable = manifest[path].exports.includes(
+        'mkdtempDisposableSync',
+      );
+      const expected = disposable
+        ? ''
+        : '// @ts-expect-error unavailable on this release line';
+      return `import * as fs${major} from '${pkg}/fs';
+import { globals as node${major} } from '${pkg}/globals';
+${expected}
+fs${major}.mkdtempDisposableSync('cache');
+${expected}
+node${major}.process.getBuiltinModule('fs').mkdtempDisposableSync('cache');
+// @ts-expect-error Private helpers must stay hidden on every line.
+await import('${pkg}/_internal/scope');`;
+    })
+    .join('\n'),
 );
 const cli = join(cwd, 'node_modules/.bin/hostlib');
 execFileSync(cli, ['generate', 'web', '--profile', 'service-worker'], { cwd });
@@ -330,13 +342,22 @@ ok(
   ).removed.includes('document'),
 );
 const config = join(cwd, 'hostlib.json');
-writeFileSync(config, JSON.stringify({ host: 'node', version: 22 }));
+writeFileSync(config, JSON.stringify({ host: 'node', version: majors[0] }));
 run('generate');
 run('check');
-throws(() => run('check', 'node', '--version', '24'), /Stale output/);
-run('generate', 'node', '--version', '24');
-run('check', 'node', '--version', '24');
-throws(() => run('generate', 'node', '--version', '23'), /Unsupported Node/);
+if (lines.length)
+  throws(
+    () => run('check', 'node', '--version', String(primary)),
+    /Stale output/,
+  );
+for (const major of majors) {
+  run('generate', 'node', '--version', String(major));
+  run('check', 'node', '--version', String(major));
+}
+throws(
+  () => run('generate', 'node', '--version', String(primary + 1)),
+  /Unsupported Node/,
+);
 for (const op of ['generate', 'check'])
   run(op, 'web', '--profile', 'service-worker');
 const linked = join(cwd, 'linked.mts');
@@ -372,7 +393,15 @@ for (const host of ['node', 'web']) {
   ok(!readFileSync(path, 'utf8').includes('import '));
 }
 for (const op of ['generate', 'check']) {
-  run(op, 'node', '--version', '24', '--snapshot', '--out', 'snapshots/node');
+  run(
+    op,
+    'node',
+    '--version',
+    String(primary),
+    '--snapshot',
+    '--out',
+    'snapshots/node',
+  );
   run(
     op,
     'web',
@@ -408,9 +437,9 @@ writeFileSync(
   snapshotFile,
   `import { globals as worker } from 'local-web-api/globals';
 import { globals as node } from 'local-node-api/globals';
-import { mkdtempDisposableSync } from 'local-node-api/fs';
+import { readFile } from 'local-node-api/fs';
 worker.clients.claim();
-node.process.getBuiltinModule('fs').mkdtempDisposableSync satisfies typeof mkdtempDisposableSync;
+node.process.getBuiltinModule('fs').readFile satisfies typeof readFile;
 // @ts-expect-error A service worker cannot access a page.
 worker.document;
 // @ts-expect-error The snapshot must leave globals isolated.

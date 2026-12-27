@@ -11,9 +11,13 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { it } from 'node:test';
 import { isDeepStrictEqual } from 'node:util';
+import { isModuleDeclaration, isStringLiteral } from 'typescript/ast/is';
 import { API } from 'typescript/sync';
 import type { Inventory } from '../tools/generator/inventory.ts';
-import { auditWorker } from '../tools/generator/inventory.ts';
+import {
+  auditWorker,
+  globalDeclarations,
+} from '../tools/generator/inventory.ts';
 import { options } from '../tools/generator/program.ts';
 import { discoverProfiles } from '../tools/generator/web.ts';
 import {
@@ -62,7 +66,20 @@ it('requires explicit review of exclusions without native type-only evidence', (
     for (const key of missing) assert.ok(items[key]!.reason);
     if (missing.length) exclusions[path] = missing;
   }
-  assert.deepStrictEqual(exclusions, read('tools/contracts/exclusions.json'));
+  const reviewed: Record<string, string[]> = read(
+    'tools/contracts/exclusions.json',
+  );
+  // Retired lines remain historical review records. A primary line may move
+  // into a versioned profile without changing its source declarations.
+  const primary = read('packages/node/package.json').version.split('.')[0];
+  const expected = Object.fromEntries(
+    Object.entries(reviewed).flatMap(([path, ids]) => {
+      const current = path.replace(`node/v${primary}/`, 'node/');
+      if (/^node\/v\d+\//.test(current) && !profiles[current]) return [];
+      return [[current, ids]];
+    }),
+  );
+  assert.deepStrictEqual(exclusions, expected);
 });
 
 it('detects omitted worker bindings even when the transformed module is internally consistent', {
@@ -151,4 +168,53 @@ it('compares overload signatures, additions, removals and exclusions while ignor
   ]);
   assert.deepStrictEqual(result.changed, ['node/fs/promises#value:readFile']);
   assert.strictEqual(result.exclusions?.length, 1);
+});
+
+it('matches the paired Workers Types global names, merged declarations and module exports', {
+  timeout: 30000,
+}, () => {
+  using api = new API();
+  using tmp = mkdtempDisposableSync(
+    join(tmpdir(), 'hostlib-workers-reference-'),
+  );
+  const inventory = (text: string, name: string) => {
+    const file = join(tmp.path, name);
+    writeFileSync(file, text);
+    using program = api.createProgram([file], options);
+    const checker = program.getProject().checker;
+    const source = program.getSourceFile(file)!;
+    const globals = globalDeclarations(
+      source.statements.filter(
+        (s) => !isModuleDeclaration(s) || !isStringLiteral(s.name),
+      ),
+      file,
+    );
+    const modules = checker
+      .getAmbientModules()
+      .map((mod) => [
+        mod.name,
+        checker
+          .getExportsOfModule(mod)
+          .map((s) => [s.name, s.flags, s.declarations.length])
+          .sort(),
+      ])
+      .sort();
+    return {
+      globals: [...globals]
+        .map(([id, nodes]) => [id, nodes.map((n) => n.kind)])
+        .sort(),
+      modules,
+    };
+  };
+  const reference = readFileSync(
+    new URL(
+      './index.d.ts',
+      import.meta.resolve('@cloudflare/workers-types/package.json'),
+    ),
+    'utf8',
+  );
+  assert.deepStrictEqual(
+    inventory(standardTypes().raw, 'runtime.d.ts'),
+    inventory(reference, 'reference.d.ts'),
+  );
 });

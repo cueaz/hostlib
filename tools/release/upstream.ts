@@ -7,6 +7,8 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { setTimeout as sleep } from 'node:timers/promises';
 
+import { type Schedule, selectLines } from './lifecycle.ts';
+
 export const read = (path: string) => JSON.parse(readFileSync(path, 'utf8'));
 export const write = (path: string, data: unknown) =>
   writeFileSync(path, `${JSON.stringify(data, null, 2)}\n`);
@@ -152,17 +154,6 @@ export const catalogRow = (content: readonly string[], name: string) => {
     throw new Error(`Expected one catalog entry for ${name}`);
   return matches[0]!;
 };
-type Schedule = Record<string, { start: string; end: string }>;
-export const supported = (schedule: Schedule, major: string, day: string) => {
-  const line = schedule[`v${major}`];
-  if (
-    !line ||
-    ![line.start, line.end].every((date) => /^\d{4}-\d{2}-\d{2}$/.test(date)) ||
-    line.start >= line.end
-  )
-    throw new Error(`Missing or invalid Node schedule for ${major}`);
-  return line.start <= day && day <= line.end;
-};
 const nodeSchedule = () =>
   metadata<Schedule>(
     'https://raw.githubusercontent.com/nodejs/Release/main/schedule.json',
@@ -171,6 +162,7 @@ export const update = async (
   host: string,
   lookup = releases,
   schedule = nodeSchedule,
+  day = new Date().toISOString().slice(0, 10),
 ) => {
   const original = readFileSync(catalog, 'utf8');
   const content = original.split('\n');
@@ -231,36 +223,66 @@ export const update = async (
       pin(name, version, true);
   } else if (host === 'node') {
     const calendar = await schedule();
-    const day = new Date().toISOString().slice(0, 10);
-    const versions = (await lookup('@types/node')).filter((v) => {
-      const line = v.split('.')[0]!;
-      return Number(line) >= 22 && supported(calendar, line, day);
-    });
-    if (!versions.length) throw new Error('No supported Node release');
     const primary = read('packages/node/package.json');
-    const major = Number(primary.version.split('.')[0]);
+    const major = primary.version.split('.')[0] as string;
     const older = read(nodeVersions);
-    for (const line of Object.keys(older)) {
-      const latest = versions.find((v) => v.startsWith(`${line}.`));
-      if (latest) pin(`node${line}`, latest);
+    const previous: Record<string, string> = {
+      ...older,
+      [major]: primary.version,
+    };
+    const eligible = (await lookup('@types/node'))
+      .filter((v) => stable.test(v))
+      .sort((a, b) => compare(b, a));
+    const { selected, retired } = selectLines(
+      calendar,
+      day,
+      eligible,
+      Object.keys(previous),
+    );
+    const next = selected.keys().next().value!;
+    if (Number(next) < Number(major))
+      throw new Error('Refusing Node primary regression');
+    const root = read('package.json');
+    const pins = new Map<string, string>();
+    for (const line of Object.keys(previous)) {
+      const key = line === major ? '@types/node' : `node${line}`;
+      const value = content[row(key)]!.split(': ')[1]!.split('@').at(-1)!;
+      if (!value.startsWith(`${line}.`))
+        throw new Error(`Invalid Node pin for ${key}`);
+      pins.set(line, value);
     }
-    const next = Number(versions[0]!.split('.')[0]);
-    if (next > major) {
-      const previous = content[row('@types/node')]!.split(': ')[1]!;
-      older[major] = primary.version;
+    for (const line of retired) {
+      console.log('Retiring Node', line);
+      content.splice(row(`node${line}`), 1);
+      delete root.devDependencies[`node${line}`];
+      delete older[line];
+    }
+    for (const [line, version] of selected) {
+      const old = pins.get(line);
+      if (old && compare(version, old) < 0)
+        throw new Error(`Refusing Node ${line} regression`);
+      const initial = `${version.split('.').slice(0, 2).join('.')}.0`;
+      if (line === next) {
+        pin('@types/node', version, true);
+        if (next !== major) primary.version = initial;
+        continue;
+      }
+      const key = `node${line}`;
+      if (!Object.hasOwn(older, line)) {
+        older[line] = previous[line] ?? initial;
+        root.devDependencies[key] = 'catalog:';
+        content.splice(
+          row('@types/node'),
+          0,
+          `  ${key}: npm:@types/node@${version}`,
+        );
+      } else pin(key, version, true);
+    }
+    if (content.join('\n') !== original) {
       write(nodeVersions, older);
-      const pkg = read('package.json');
-      pkg.devDependencies[`node${major}`] = 'catalog:';
-      write('package.json', pkg);
-      content.splice(
-        row('@types/node'),
-        0,
-        `  node${major}: npm:@types/node@${previous}`,
-      );
-      primary.version = `${versions[0]!.split('.').slice(0, 2).join('.')}.0`;
+      write('package.json', root);
       write('packages/node/package.json', primary);
     }
-    pin('@types/node', versions[0]!);
   } else throw new Error(`Invalid upstream ${host}`);
   const updated = content.join('\n');
   if (updated === original) return false;

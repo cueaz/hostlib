@@ -70,8 +70,7 @@ export const openSocket = (hostname: string, port: number) =>
 
 ## Runtime support
 
-The standard profile targets compatibility date `2026-12-17` with no extra
-flags. Check your deployment's date, flags and bindings before relying on an
+The standard profile uses the workerd release date with no extra flags. Check your deployment's date, flags and bindings before relying on an
 API. The native module paths cover `workers`, `durable-objects`, `email`,
 `node`, `pipelines`, `sockets` and `workflows`. Value imports require the
 corresponding runtime module. For example, local workerd can fail to load
@@ -85,7 +84,7 @@ resolution. This package does not register a global `assets:*` wildcard.
 
 The major and date follow Workers Types. The last number counts hostlib
 revisions for that release date. The date identifies the upstream snapshot.
-The default compatibility date and flags are pinned separately in
+The default compatibility date and flags are recorded in
 `dist/versions.json`. Use Wrangler's `types` command for deployment-specific
 bindings and compatibility settings.
 
