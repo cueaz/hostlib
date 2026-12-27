@@ -1,56 +1,59 @@
 # hostlib
 
-Import browser, worker, and Node.js APIs without adding `DOM` to `lib` or `node` to `types` in your `tsconfig.json`.
+Import browser, worker, and Node.js APIs per file without adding `DOM` to
+`lib` or `node` to `types` in your `tsconfig.json`.
 
-## Why hostlib?
+A page and a worker can share one TypeScript project. Only the page has a
+`document`. If you enable DOM types for the whole project, TypeScript can
+accept `document.title` in the worker too.
 
-A page can write to `document.title`. A worker cannot. A server can read
-`process.env`. A browser cannot. Enable all three environments globally
-and TypeScript can accept code that fails as soon as it runs.
+With hostlib, the import tells your editor which APIs to offer. The worker
+can report progress, and the page can display it.
 
-With hostlib, each file imports the APIs it can use. You can keep one
-TypeScript project and start with only ECMAScript globals.
-
-In `indexer.ts`, the worker sends progress to the page.
+**`indexer.ts` · Dedicated worker**
 
 ```ts
 import { globals as worker } from '@hostlib/web/globals/dedicated-worker';
 
 export const reportProgress = (percent: number) => {
   worker.postMessage(percent);
-  // worker.document.title = 'Indexing';  // Property 'document' does not exist.
+  // worker.document.title = 'Indexing'; // Type error: no document here.
 };
 ```
 
-In `page.ts`, the page owns the document.
+**`page.ts` · Browser page**
 
 ```ts
 import { globals as page, type Worker } from '@hostlib/web/globals/window';
 
 export const showProgress = (indexer: Worker) => {
-  indexer.onmessage = (event) => {
-    page.document.title = `Indexing ${event.data}%`;
+  indexer.onmessage = ({ data }) => {
+    if (typeof data === 'number') page.document.title = `Indexing ${data}%`;
   };
 };
 ```
 
-Both files can use **one `tsconfig.json`**. With the [setup below](#getting-started),
-a bare `document` also fails to type-check in shared code. A reviewer can see
-when a change introduces a browser dependency by looking at the imports.
+The worker profile rejects `worker.document` even if DOM types are enabled.
+To catch **bare** `document` references too, [start with ECMAScript globals
+only](#configure-typescript).
 
-## When to use it
+## When to use hostlib
 
-- **An app targets several runtimes.** Keep page, worker, and server entry
-  points in one project while giving each its own API completions.
-- **A library has a portable core.** Keep platform access in adapters and
-  make the inputs to shared functions explicit.
-- **Two platforms use the same name.** Import both versions of a type such
-  as `Request` under distinct names without merging their declarations.
+- **Several runtimes share a project.** Give each entry point the completions
+  for its runtime without maintaining a separate tsconfig for each one.
+- **A library has a portable core.** Let a [Node.js adapter](#read-a-file-in-nodejs)
+  read a file and pass a string to a parser that also runs in the browser.
+- **Two hosts define the same type name.** Refer to the [browser and Cloudflare
+  versions of `Request`](#compare-two-request-types) in the same file without
+  merging their declarations.
 
-If your application runs in one environment, its standard global types may
-already be enough. If you need to prohibit a worker from importing page code,
-use project boundaries or import rules. TypeScript checks the environment you
-choose. It cannot infer where you will deploy a file.
+If every file runs in the same environment, its standard global types may
+already cover your needs.
+
+**You choose the profile.** At runtime, `globals` is the current `globalThis`.
+Importing the window profile in a worker can make `page.document` type-check,
+but it cannot create a document. To forbid that import, use a lint rule or
+enforce a boundary between entry points in your build.
 
 ## Getting started
 
@@ -65,12 +68,14 @@ uses `@hostlib/web` alone.
 | [hostlib](apps/cli/README.md) | Find APIs and generate project-specific entry points | `npm install -D hostlib` |
 
 The libraries ship as ESM with TypeScript declarations.
-Use `@hostlib/node@22`, `@hostlib/node@24` or `@hostlib/node@26` and
-keep imports like `@hostlib/node/fs` identical across projects.
+For Node.js, match the package major to your runtime. The example installs
+the Node.js 24 declarations. Imports such as `@hostlib/node/fs` stay the
+same across supported majors.
 
 ### Configure TypeScript
 
-For an ESM project, start with ECMAScript globals only. Keep your existing
+For the page and worker example, use these settings in an ESM project
+(`"type": "module"` in `package.json` or `.mts` files). Keep your existing
 module settings if your bundler already resolves package exports.
 
 ```json
@@ -111,21 +116,27 @@ so add a profile after `globals/`. Native modules keep their own paths.
 | Node.js built-ins | Replace `node:` with `@hostlib/node/` |
 | Cloudflare Workers | `@hostlib/workerd/globals`, `@hostlib/workerd/cloudflare/workers` |
 
-At runtime, `globals` is the current environment's `globalThis`. The import
-selects its TypeScript type. It creates no new environment and adds no
+Prefer the specific worker profile when you know the worker kind. The
+combined profile includes APIs that some workers lack. hostlib supplies no
 polyfills. Native module imports preserve the original functions and classes.
 
-### Compare two platforms without loading either
+### Compare two Request types
+
+Cloudflare exposes an optional `cf` property on its request type. The
+browser declaration has no such property. You can check the difference
+without importing either runtime.
 
 ```ts
 import type { Request as BrowserRequest } from '@hostlib/web/globals/window';
 import type { Request as WorkerRequest } from '@hostlib/workerd/globals';
 
-export type WorkerOnlyKeys = Exclude<keyof WorkerRequest, keyof BrowserRequest>;
+type WorkerOnlyKeys = Exclude<keyof WorkerRequest, keyof BrowserRequest>;
+export const cloudflareKey: WorkerOnlyKeys = 'cf';
 ```
 
-Type-only imports disappear from the emitted JavaScript. This comparison
-finds differences in property names. Shared names can have different types.
+Both imports disappear from the emitted JavaScript. Aliases keep the names
+distinct in this file. TypeScript still checks assignments by structure, so
+different names alone do not make two types incompatible.
 
 ### Read a file in Node.js
 
@@ -153,8 +164,7 @@ export default {
 ```
 
 Configure the `GREETING` binding in your deployment. See
-[Cloudflare Workers](packages/workerd/README.md) for class-based handlers,
-[web profiles](packages/web/README.md) for worker selection, and the [Node.js guide](packages/node/README.md) for server code.
+[Cloudflare Workers](packages/workerd/README.md) for class-based handlers.
 
 ## Find an API
 
