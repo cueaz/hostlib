@@ -6,7 +6,7 @@
 
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync, rmSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { it } from 'node:test';
 import { pathToFileURL } from 'node:url';
@@ -123,9 +123,6 @@ it('records only validated index changes on an unchanged main branch', {
   using repo = repository();
   const { cwd, git, write } = repo;
   const tmp = resolve(cwd, '.git');
-  const remote = resolve(tmp, 'remote.git');
-  git('init', '--bare', '-q', remote);
-  git('remote', 'add', 'origin', remote);
   for (const dir of [
     '.',
     'apps/cli',
@@ -138,12 +135,19 @@ it('records only validated index changes on an unchanged main branch', {
   write('tools/release/validate.ts', 'trusted');
   git('add', '.');
   git('commit', '-qm', 'baseline');
-  git('push', '-q', 'origin', 'HEAD:refs/heads/main');
+
   const base = git('rev-parse', 'HEAD');
   const env = {
     ...process.env,
     CHANGED: 'true',
     GITHUB_SHA: base,
+    GITHUB_REF: 'refs/heads/main',
+    GITHUB_REPOSITORY: 'test/repo',
+    GITHUB_EVENT_NAME: 'push',
+    GH_TOKEN: 'fixture',
+    ATTEST: 'false',
+    RESPONSE: '',
+    TREE: '',
     RUNNER_TEMP: tmp,
     GITHUB_OUTPUT: resolve(tmp, 'output'),
     HOSTLIB_CANDIDATES: resolve(tmp, 'candidates'),
@@ -156,7 +160,48 @@ it('records only validated index changes on an unchanged main branch', {
       [resolve('tools/release', `${name}.ts`), ...args],
       { cwd, env, stdio: 'pipe' },
     );
-  const record = () => script('record');
+  // Simulate only the GitHub transport. Exercise real git apply, validation,
+  // tree creation, binary encoding and output handling in the child process.
+  const mock = resolve(tmp, 'github.mjs');
+  write(
+    '.git/github.mjs',
+    `
+    import assert from 'node:assert/strict';
+    import { writeFileSync } from 'node:fs';
+    globalThis.fetch = async (url, options) => {
+      assert.equal(url, 'https://api.github.com/graphql');
+      assert.equal(options.redirect, 'error');
+      assert.equal(options.headers.authorization,'Bearer fixture');
+      const {query,variables} = JSON.parse(options.body);
+      writeFileSync('.git/request',options.body,{flag:'wx'});
+      const {RESPONSE:mode,GITHUB_SHA:base,TREE:tree} = process.env;
+      if(query.startsWith('query Head'))
+        return Response.json({data:{repository:{ref:{target:{oid: mode==='moved'?'x':base}}}}});
+      const signature = {isValid:true, state:'VALID', wasSignedByGitHub:true};
+      const commit = {oid:'b'.repeat(40),tree:{oid:tree},parents:{nodes:[{oid:base}]},signature};
+      if(mode==='unsigned') commit.signature=null;
+      if(mode==='foreign') signature.wasSignedByGitHub=false;
+      if(mode==='invalid') signature.isValid=false;
+      if(mode==='wrong-tree') commit.tree.oid='bad';
+      if(mode==='wrong-parent') commit.parents.nodes[0].oid='bad';
+      if(mode==='http') return new Response('',{status:403});
+      return Response.json({data:{createCommitOnBranch:{commit}},
+        errors:mode==='moved'?[{type:'STALE_DATA'}]:[]});
+    };
+  `,
+  );
+  const record = () =>
+    execFileSync(
+      process.execPath,
+      ['--import', mock, resolve('tools/release/record.ts')],
+      { cwd, env, stdio: 'pipe' },
+    );
+  const request = resolve(tmp, 'request');
+  const discard = () => {
+    rmSync(request, { force: true });
+    rmSync(env.GITHUB_OUTPUT, { force: true });
+    git('restore', '--staged', '.');
+  };
   const stage = (path: string, data: string) => {
     write(path, data);
     script('prepare', 'stage');
@@ -171,20 +216,83 @@ it('records only validated index changes on an unchanged main branch', {
   );
   assert.strictEqual(git('rev-parse', 'HEAD'), base);
   git('restore', '--staged', 'tools/release/validate.ts');
+  assert.ok(!existsSync(request));
   const file = 'packages/web/package.json';
   const text = readFileSync(file, 'utf8');
-  stage(file, JSON.stringify({ ...JSON.parse(text), version: '8.0.0' }));
+  const candidate = `${JSON.stringify({ ...JSON.parse(text), version: '8.0.0' })}\n`;
+  const old = 'packages/web/dist/old.js';
+  const next = 'packages/web/dist/new.js';
+  write(old, 'old');
+  git('add', old);
+  git('commit', '-qm', 'previous output');
+  env.GITHUB_SHA = git('rev-parse', 'HEAD');
+  rmSync(resolve(cwd, old));
+  write(file, candidate);
+  write(next, 'export {};\n');
+  script('prepare', 'stage');
+  env.TREE = git('write-tree');
+  git('restore', '--staged', '.');
+  git('restore', old, file);
+  write(next, 'untrusted working copy');
   record();
-  const sha = git('rev-parse', 'HEAD');
-  assert.notStrictEqual(sha, base);
-  assert.strictEqual(
-    git('ls-remote', 'origin', 'refs/heads/main'),
-    `${sha}\trefs/heads/main`,
+  const {
+    variables: { input },
+  } = JSON.parse(readFileSync(request, 'utf8'));
+  assert.deepEqual(input, {
+    branch: { repositoryNameWithOwner: 'test/repo', branchName: 'main' },
+    expectedHeadOid: env.GITHUB_SHA,
+    message: { headline: 'fix: synchronize verified host contracts' },
+    fileChanges: {
+      additions: [
+        {
+          path: next,
+          contents: Buffer.from('export {};\n').toString('base64'),
+        },
+        { path: file, contents: Buffer.from(candidate).toString('base64') },
+      ],
+      deletions: [{ path: old }],
+    },
+  });
+  assert.equal(git('rev-parse', 'HEAD'), env.GITHUB_SHA);
+  assert.equal(readFileSync(resolve(cwd, file), 'utf8'), text);
+  assert.equal(
+    readFileSync(env.GITHUB_OUTPUT, 'utf8'),
+    `sha=${'b'.repeat(40)}\n`,
   );
-  assert.strictEqual(readFileSync(resolve(cwd, file), 'utf8'), text);
-  assert.strictEqual(JSON.parse(git('show', `HEAD:${file}`)).version, '8.0.0');
-  assert.strictEqual(readFileSync(env.GITHUB_OUTPUT, 'utf8'), `sha=${sha}\n`);
-  git('restore', '--worktree', file);
-  git('checkout', '--detach', '-q', base);
+  discard();
+  for (const mode of [
+    'unsigned',
+    'foreign',
+    'invalid',
+    'moved',
+    'wrong-tree',
+    'wrong-parent',
+    'http',
+  ]) {
+    env.RESPONSE = mode;
+    assert.throws(record);
+    assert.ok(existsSync(request));
+    assert.ok(!existsSync(env.GITHUB_OUTPUT));
+    discard();
+  }
+  env.CHANGED = 'false';
+  env.RESPONSE = 'moved';
   assert.throws(record, /Main moved/);
+  discard();
+  env.RESPONSE = '';
+  record();
+  assert.equal(
+    readFileSync(env.GITHUB_OUTPUT, 'utf8'),
+    `sha=${env.GITHUB_SHA}\n`,
+  );
+  discard();
+  env.ATTEST = 'true';
+  assert.throws(record, /workflow_dispatch/);
+  env.GITHUB_EVENT_NAME = 'workflow_dispatch';
+  env.TREE = git('rev-parse', 'HEAD^{tree}');
+  record();
+  assert.equal(
+    JSON.parse(readFileSync(request, 'utf8')).variables.input.fileChanges,
+    undefined,
+  );
 });

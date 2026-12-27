@@ -10,7 +10,7 @@ on:
     inputs:
       host:
         type: choice
-        options: [verify, retry, authored, node, web, workerd]
+        options: [verify, attest, retry, authored, node, web, workerd]
         default: verify
 permissions: {}
 concurrency:
@@ -89,7 +89,7 @@ jobs:
       artifact: candidates-${{ github.run_id }}-${{ github.run_attempt }}
 
   record:
-    if: inputs.host != 'verify' && needs.prepare.outputs.ready == 'true'
+    if: inputs.host == 'attest' || (inputs.host != 'verify' && needs.prepare.outputs.ready == 'true')
     needs: [prepare, runtime]
     runs-on: ubuntu-latest
     permissions:
@@ -114,13 +114,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           CHANGED: ${{ needs.prepare.outputs.changed }}
-          GIT_AUTHOR_NAME: github-actions[bot]
-          GIT_AUTHOR_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
-          GIT_COMMITTER_NAME: github-actions[bot]
-          GIT_COMMITTER_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+          ATTEST: ${{ inputs.host == 'attest' }}
         run: node tools/release/record.ts
 
   publish:
+    if: inputs.host != 'attest' && needs.prepare.outputs.ready == 'true'
     needs: [prepare, record]
     runs-on: ubuntu-latest
     permissions:

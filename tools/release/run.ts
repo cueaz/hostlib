@@ -14,10 +14,15 @@ const tags = new Set(
   execFileSync('git', ['tag', '--list'], { encoding: 'utf8' }).split('\n'),
 );
 const mode = process.argv[2] ?? 'retry';
-if (!['verify', 'retry', 'authored', 'node', 'web', 'workerd'].includes(mode))
+if (
+  !['verify', 'attest', 'retry', 'authored', 'node', 'web', 'workerd'].includes(
+    mode,
+  )
+)
   throw new Error('Unknown release mode');
 // Bootstrap together, then retry only the current host on scheduled runs.
 const outstanding = () => {
+  if (mode === 'attest') return [];
   const all = pending(tags);
   if (
     mode === 'authored' ||
@@ -31,7 +36,8 @@ const outstanding = () => {
   );
 };
 const waiting = outstanding();
-const run = !waiting.length && mode !== 'verify' && mode !== 'retry';
+const run =
+  !waiting.length && mode !== 'verify' && mode !== 'attest' && mode !== 'retry';
 const manual = run && !pending(tags).length && authored(tags);
 const changed =
   manual || (run && mode !== 'authored' && (await synchronize(mode)));
@@ -44,7 +50,7 @@ const result = {
   changed,
   plan,
   lines,
-  runtime: mode === 'verify' || mode === 'node',
+  runtime: mode === 'attest' || mode === 'verify' || mode === 'node',
 };
 console.log(result);
 if (process.env.GITHUB_STEP_SUMMARY)
@@ -52,11 +58,13 @@ if (process.env.GITHUB_STEP_SUMMARY)
     process.env.GITHUB_STEP_SUMMARY,
     [
       `### Release plan for ${mode}`,
-      mode === 'verify'
-        ? 'Verification only. Publishing is disabled.'
-        : plan.length
-          ? 'Pending publication after validation.'
-          : 'No eligible changes. No packages will be published.',
+      mode === 'attest'
+        ? 'Sign the tested main tree. Publishing is disabled.'
+        : mode === 'verify'
+          ? 'Verification only. Publishing is disabled.'
+          : plan.length
+            ? 'Pending publication after validation.'
+            : 'No eligible changes. No packages will be published.',
       ...plan.map((item) => `- ${item.name}@${item.version} (${item.distTag})`),
       '',
     ].join('\n'),

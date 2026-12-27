@@ -41,6 +41,7 @@ const workspace = (text: string) =>
 
 // Only read the original tree and the proposed index. Never load patched files.
 export const validateIndex = () => {
+  const files: { path: string; deleted: boolean }[] = [];
   const fields = git('diff', '--cached', '--raw', '--no-renames', '-z').split(
     '\0',
   );
@@ -49,6 +50,7 @@ export const validateIndex = () => {
     if (!allowed.has(path) && !generated.test(path))
       throw new Error(`Unexpected synchronization path ${path}`);
     match(fields[i]!, /^:\d+ (100644|000000) /);
+    files.push({ path, deleted: fields[i]!.split(' ')[1] === '000000' });
   }
   const before = (file: string) => git('show', `HEAD:${file}`);
   const after = (file: string) => git('show', `:${file}`);
@@ -73,5 +75,6 @@ export const validateIndex = () => {
     workspace(after('pnpm-workspace.yaml')),
     workspace(before('pnpm-workspace.yaml')),
   );
+  return files;
 };
 if (import.meta.main) validateIndex();

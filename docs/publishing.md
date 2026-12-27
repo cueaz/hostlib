@@ -26,7 +26,7 @@ manifest, workflow `release.yaml`, and no environment. Enable publication. Compl
 New trusted publishers need their first OIDC publish within two days. The
 next scheduled run starts within eight hours under normal scheduling.
 Use **Run workflow** with `retry` to start immediately if necessary.
-Allow GitHub Actions to push a fast-forward commit to main and create
+Allow GitHub Actions to create signed commits on main and create
 releases. A ruleset requiring human approval on every push blocks this path.
 
 ## Routine operation
@@ -56,13 +56,24 @@ change that matches both upstream fingerprints is reported separately from
 projection drift. An uncertain change fails closed. Inspect the failing run and submit a reviewed migration
 when a change cannot be classified safely.
 
-A successful prepare job with an empty plan is a no-op. For a publication,
+An empty plan never publishes packages. For a publication,
 check record, each publish job and finalize. The prepare summary lists
 candidates and potential consumer incompatibilities, not completed releases.
 
 Read-only jobs build, pack, install and test the candidates. The record job
 applies the patch only to the Git index. It validates the staged objects
-from the original checkout and pushes a fast-forward commit.
+from the original checkout, then sends additions and deletions from that
+tree to GitHub's `createCommitOnBranch` mutation. GitHub signs as the app
+behind the job token. No personal token or signing key is needed.
+The mutation requires main to match the tested SHA. Before releasing the
+commit SHA to downstream jobs, record verifies the parent, Git tree and
+GitHub signature. If the response is lost, inspect main before retrying.
+GitHub may already have written the commit.
+
+To exercise signing without a package release, dispatch `attest` on main.
+It runs the package and runtime checks and creates one signed commit with
+the same tree. It never publishes packages or creates tags. Use `verify`
+for a read-only rehearsal.
 
 The publish and finalize jobs fetch the standalone TypeScript entry point
 at the workflow commit over the GitHub API. They run it outside the
@@ -70,7 +81,7 @@ candidate directory without checking out the project. Only the publish
 job receives OIDC permission. It checks archive metadata, publishes
 missing versions and verifies SHA-512 and the downloaded bytes. GitHub
 releases follow successful verification. One workflow runs at a time.
-A rejected push is retried from the new head on a later run.
+A later run starts from the new head if main moved during verification.
 
 ## Maintainer changes
 
