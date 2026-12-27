@@ -4,6 +4,7 @@ on:
     branches: [main]
   schedule:
     - cron: '17 1 * * *'
+    - cron: '17 5 * * *'
     - cron: '17 9 * * *'
     - cron: '17 17 * * *'
   workflow_dispatch:
@@ -50,7 +51,7 @@ jobs:
       - run: pnpm check:generated
       - id: plan
         env:
-          HOST: ${{ inputs.host || (github.event_name == 'push' && 'authored') || (github.event.schedule == '17 1 * * *' && 'node') || (github.event.schedule == '17 9 * * *' && 'web') || 'workerd' }}
+          HOST: ${{ inputs.host || ((github.event_name == 'push' || github.event.schedule == '17 5 * * *') && 'authored') || (github.event.schedule == '17 1 * * *' && 'node') || (github.event.schedule == '17 9 * * *' && 'web') || 'workerd' }}
         run: node tools/release/run.ts "$HOST"
       - id: ready
         if: steps.plan.outputs.plan != '[]'

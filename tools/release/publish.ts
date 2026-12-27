@@ -23,7 +23,7 @@ export const validateRelease = ({ key, name, version, distTag }: Release) => {
   for (const value of [key, name, version, distTag])
     strictEqual(typeof value, 'string');
   match(version, /^\d+\.\d+\.\d+$/);
-  match(key, /^(cli|web|workerd|node\d*)$/);
+  match(key, /^(cli|unplugin|web|workerd|node\d*)$/);
   const line = version.split('.')[0];
   const maintenance = /^node\d+$/.test(key);
   if (maintenance) strictEqual(key, `node${line}`);

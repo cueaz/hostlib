@@ -123,7 +123,7 @@ export const inspect = (root: string, pkg: Manifest) => {
 };
 const installedPackages = () => {
   const installed = new Map<string, Manifest>();
-  for (const dir of ['.', 'tools/dom', 'apps/cli']) {
+  for (const dir of ['.', 'tools/dom', 'apps/cli', 'packages/unplugin']) {
     const pkg = JSON.parse(read(join(dir, 'package.json')));
     const names = Object.keys({
       ...pkg.devDependencies,
@@ -183,6 +183,7 @@ export const evidence = (dir: string) => {
   }
   const outputs = [
     'apps/cli/dist',
+    'packages/unplugin/dist',
     'packages/web/dist',
     'packages/workerd/dist',
     'packages/node/dist',
@@ -194,6 +195,10 @@ export const evidence = (dir: string) => {
     'pnpm-lock.yaml',
     '.pnpmfile.mjs',
     'tools/dom/package.json',
+    'packages/unplugin/package.json',
+    'packages/unplugin/tsconfig.json',
+    ...files('packages/unplugin/src'),
+    ...files('packages/unplugin/types'),
     ...files('tools/generator'),
     'tools/dom/generate.ts',
     'tools/dom/sandbox.ts',

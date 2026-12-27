@@ -25,6 +25,7 @@ it('checks staged changes independently of the working tree', {
     'packages/node',
     'packages/web',
     'packages/workerd',
+    'packages/unplugin',
   ])
     write(`${dir}/package.json`, read(`${dir}/package.json`));
   write('pnpm-workspace.yaml', read('pnpm-workspace.yaml'));
@@ -129,6 +130,7 @@ it('records only validated index changes on an unchanged main branch', {
     'packages/node',
     'packages/web',
     'packages/workerd',
+    'packages/unplugin',
   ])
     write(`${dir}/package.json`, readFileSync(`${dir}/package.json`, 'utf8'));
   write('pnpm-workspace.yaml', readFileSync('pnpm-workspace.yaml', 'utf8'));

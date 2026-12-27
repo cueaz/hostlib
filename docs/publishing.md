@@ -4,7 +4,7 @@
 
 Use a successful main-branch **check** run. Download its candidates artifact.
 Keep that commit on main until the initial registry check completes. Publish
-the four RC tarballs in `bootstrap/` exactly as downloaded using an npm account with
+only the RC tarballs for new names in `bootstrap/` exactly as downloaded using an npm account with
 access to the names and 2FA enabled.
 
 | npm package | First tarball | Version policy |
@@ -12,17 +12,18 @@ access to the names and 2FA enabled.
 | `@hostlib/node` | `node.tgz` | Node types major and minor, independent patch |
 | `@hostlib/web` | `web.tgz` | SemVer for the Web API snapshot |
 | `@hostlib/workerd` | `workerd.tgz` | Workers Types major and date, independent patch |
+| `@hostlib/unplugin` | `unplugin.tgz` | Independent SemVer for bundler adapters |
 | `hostlib` | `cli.tgz` | SemVer for the CLI and its bundled index |
 
 Use `npm publish ./bootstrap/node.tgz --access public --tag next` and repeat
-for the other three names. The workflow compares each RC byte-for-byte
+for the other new names. The workflow compares each RC byte-for-byte
 and publishes the stable releases through OIDC. It also handles
 the remaining Node tarballs with maintenance tags. Never publish an older
 major using the default tag.
 
 Configure [npm trusted publishing](https://docs.npmjs.com/trusted-publishers/)
 once on each npm name for GitHub Actions, the owner and repository in the
-manifest, workflow `release.yaml`, and no environment. Enable publication. Complete all four registrations in the same session.
+manifest, workflow `release.yaml`, and no environment. Enable publication. Register only the new names.
 New trusted publishers need their first OIDC publish within two days. The
 next scheduled run starts within eight hours under normal scheduling.
 Use **Run workflow** with `retry` to start immediately if necessary.
@@ -32,6 +33,7 @@ releases. A ruleset requiring human approval on every push blocks this path.
 ## Routine operation
 
 The scheduler checks Node at 01:17 UTC, Web at 09:17 and workerd at 17:17.
+An additional authored run at 05:17 UTC retries the plugin independently of host updates.
 Manual runs default to `verify`, which exercises the build and runtime
 matrix with publication and repository writes disabled. Choose `retry`
 to resume an unfinished batch. Set the repository
@@ -92,7 +94,12 @@ documentation, tests and changes whose final diff is empty. Commit sources
 and generated files together. The strongest conventional commit touching
 those paths since the tag determines the bump.
 
-| Commit | Web and CLI | Node and workerd |
+For `@hostlib/unplugin`, commit the adapter source, declarations and build
+configuration. The pack step compiles the JavaScript. Changes to its direct
+dependency pins in the workspace catalog trigger a patch when no stronger
+change applies. A plugin-only release leaves the CLI version alone.
+
+| Commit | Web, CLI and unplugin | Node and workerd |
 | --- | --- | --- |
 | `fix`, `perf`, `revert` | patch | patch |
 | `feat` | minor | patch within the upstream line |

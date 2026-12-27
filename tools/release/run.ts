@@ -7,7 +7,7 @@
 import { execFileSync } from 'node:child_process';
 import { appendFileSync } from 'node:fs';
 import { authored } from './authored.ts';
-import { pending, synchronize } from './plan.ts';
+import { pending, releaseBatch, synchronize } from './plan.ts';
 import { nodeVersions, read } from './upstream.ts';
 
 const tags = new Set(
@@ -20,28 +20,18 @@ if (
   )
 )
   throw new Error('Unknown release mode');
-// Bootstrap together, then retry only the current host on scheduled runs.
-const outstanding = () => {
-  if (mode === 'attest') return [];
-  const all = pending(tags);
-  if (
-    mode === 'authored' ||
-    mode === 'verify' ||
-    mode === 'retry' ||
-    all.some((item) => item.bootstrap)
-  )
-    return all;
-  return all.filter(
-    (item) => item.key === 'cli' || item.name === `@hostlib/${mode}`,
-  );
-};
-const waiting = outstanding();
-const run =
-  !waiting.length && mode !== 'verify' && mode !== 'attest' && mode !== 'retry';
-const manual = run && !pending(tags).length && authored(tags);
+const initial = pending(tags);
+const waiting = releaseBatch(initial, mode);
+const hostRun = ['node', 'web', 'workerd'].includes(mode);
+const canAuthor =
+  (hostRun || mode === 'authored') &&
+  initial.every((item) => item.key === 'unplugin' && item.bootstrap);
+const manual = canAuthor && authored(tags);
 const changed =
-  manual || (run && mode !== 'authored' && (await synchronize(mode)));
-const plan = manual ? pending(tags) : changed ? outstanding() : waiting;
+  manual || (hostRun && !waiting.length && (await synchronize(mode)));
+const plan = changed
+  ? releaseBatch(pending(tags), manual ? 'authored' : mode)
+  : waiting;
 const lines = [
   ...Object.keys(read(nodeVersions)),
   read('packages/node/package.json').version.split('.')[0],

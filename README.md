@@ -42,13 +42,9 @@ counter.onmessage = ({ data }) => {
 counter.postMessage('A work in progress');
 ```
 
-Bundle both files as ES modules and serve `page.js` and `worker.js` next
-to the HTML page. Load `page.js` with `<script type="module" src="./page.js"></script>`.
-The tab title changes to `4 words`.
-
 ## Packages
 
-Install only the packages your project uses. The CLI is optional.
+Install only the packages your project uses. The CLI and build plugin are optional.
 
 | Package | Provides | Install |
 | --- | --- | --- |
@@ -56,6 +52,7 @@ Install only the packages your project uses. The CLI is optional.
 | [@hostlib/node](packages/node/README.md) | Node.js globals and built-in modules | `npm install @hostlib/node@24` |
 | [@hostlib/workerd](packages/workerd/README.md) | Cloudflare Workers APIs | `npm install @hostlib/workerd` |
 | [hostlib](apps/cli/README.md) | API search and code generation | `npm install -D hostlib` |
+| [@hostlib/unplugin](packages/unplugin/README.md) | Keep globals local to lazy routes | `npm install -D @hostlib/unplugin` |
 
 ## When to use hostlib
 

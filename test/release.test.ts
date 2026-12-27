@@ -21,7 +21,7 @@ import {
   compareDeclarations,
 } from '../tools/release/compatibility.ts';
 import { phase, selectLines, supported } from '../tools/release/lifecycle.ts';
-import { aligned, bump, pending } from '../tools/release/plan.ts';
+import { aligned, bump, pending, releaseBatch } from '../tools/release/plan.ts';
 import {
   candidates,
   catalogRow,
@@ -94,7 +94,7 @@ it('preserves the existing major and updates maintained majors independently', (
 });
 it('resumes incomplete batches without retagging maintenance releases as latest', () => {
   const first = pending(new Set());
-  assert.strictEqual(first.filter((p) => p.bootstrap)?.length, 4);
+  assert.strictEqual(first.filter((p) => p.bootstrap)?.length, 5);
   for (const item of first.filter((p) => /^node\d+$/.test(p.key)))
     assert.strictEqual(item.distTag, `node-${item.version.split('.')[0]}`);
   const tags = new Set(first.map((p) => p.tag));
@@ -486,4 +486,25 @@ it('derives runtime stages from UTC dates, including odd majors and a missing ma
     selectLines(next, '2032-06-01', versions.slice(0, 1), ['31']),
   );
   assert.throws(() => selectLines(next, '2032-06-01', versions, ['29']));
+});
+
+it('keeps plugin bootstrap independent of scheduled host batches', () => {
+  const all = pending(new Set());
+  const plugin = all.find((item) => item.key === 'unplugin')!;
+  const web = { ...all.find((item) => item.key === 'web')!, bootstrap: false };
+  assert.equal(plugin.name, '@hostlib/unplugin');
+  assert.equal(plugin.distTag, 'latest');
+  assert.equal(plugin.tag, `unplugin-v${plugin.version}`);
+  for (const mode of ['node', 'web', 'workerd', 'attest'])
+    assert.deepEqual(releaseBatch([plugin], mode), []);
+  for (const mode of ['authored', 'retry', 'verify']) {
+    assert.deepEqual(releaseBatch([plugin], mode), [plugin]);
+    assert.deepEqual(releaseBatch([plugin, web], mode), [web]);
+  }
+  assert.deepEqual(releaseBatch([plugin, web], 'web'), [web]);
+  const registered = { ...plugin, bootstrap: false };
+  assert.deepEqual(releaseBatch([registered, web], 'authored'), [
+    registered,
+    web,
+  ]);
 });

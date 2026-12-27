@@ -1,0 +1,13 @@
+engine,source,chunks,raw,gzip,br
+rollup,@hostlib/node/fs/promises,3,276,285,263
+esbuild,@hostlib/node/fs/promises,5,1124,877,800
+rollup,node:fs/promises,3,276,285,263
+esbuild,node:fs/promises,3,245,270,253
+rollup,@hostlib/workerd/cloudflare/sockets,3,276,288,258
+esbuild,@hostlib/workerd/cloudflare/sockets,4,474,468,414
+rollup,cloudflare:sockets,3,276,288,258
+esbuild,cloudflare:sockets,3,247,276,230
+rollup,@hostlib/workerd/cloudflare/workers,3,312,303,280
+esbuild,@hostlib/workerd/cloudflare/workers,4,668,562,487
+rollup,cloudflare:workers,3,312,303,280
+esbuild,cloudflare:workers,3,265,288,245

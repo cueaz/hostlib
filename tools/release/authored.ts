@@ -6,7 +6,7 @@
 
 import { execFileSync } from 'node:child_process';
 import { bump, packages } from './plan.ts';
-import { compare, nodeVersions, read, write } from './upstream.ts';
+import { catalogRow, compare, nodeVersions, read, write } from './upstream.ts';
 
 type Change = 'major' | 'minor' | 'patch';
 const git = (...args: string[]) =>
@@ -31,7 +31,9 @@ export const changedSince = (dir: string, tag: string) => {
   git('merge-base', '--is-ancestor', tag, 'HEAD');
   const paths = [
     `${dir}/package.json`,
-    `${dir}/dist`,
+    ...(dir === 'packages/unplugin'
+      ? [`${dir}/src`, `${dir}/types`, `${dir}/tsconfig.json`]
+      : [`${dir}/dist`]),
     `:(exclude)${dir}/dist/coverage.json`,
   ];
   if (!git('diff', '--name-only', tag, 'HEAD', '--', ...paths)) return;
@@ -66,12 +68,26 @@ export const authored = (tags: Set<string>) => {
     const { name, version } = read(`${dir}/package.json`);
     const tag = `${name.split('/').at(-1)}-v${version}`;
     if (!tags.has(tag)) continue;
-    const change = changedSince(dir, tag);
+    let change = changedSince(dir, tag);
+    if (key === 'unplugin' && !change) {
+      const pins = (ref: string) => {
+        const catalog = git('show', `${ref}:pnpm-workspace.yaml`).split('\n');
+        const pkg = JSON.parse(git('show', `${ref}:${dir}/package.json`));
+        return Object.keys(pkg.dependencies)
+          .sort()
+          .map((name) => catalog[catalogRow(catalog, name)])
+          .join('\n');
+      };
+      if (pins(tag) !== pins('HEAD')) change = 'patch';
+    }
     if (change) updates.set(key, authoredVersion(key, version, change));
   }
   if (!updates.size) return false;
   // The CLI ships the version index of every host.
-  if (!updates.has('cli'))
+  if (
+    !updates.has('cli') &&
+    [...updates.keys()].some((key) => key !== 'unplugin')
+  )
     updates.set('cli', bump(read('apps/cli/package.json').version, false));
   for (const [key, dir] of packages()) {
     const version = updates.get(key);

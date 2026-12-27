@@ -18,6 +18,7 @@ export const packages = () => {
   return new Map(
     Object.entries({
       cli: 'apps/cli',
+      unplugin: 'packages/unplugin',
       web: 'packages/web',
       workerd: 'packages/workerd',
       node: 'packages/node',
@@ -53,6 +54,23 @@ export const pending = (tags: Set<string>) => {
       },
     ];
   });
+};
+// The plugin has no host index entries. Waiting for its first npm registration
+// must not stall host updates or mix unregistered packages into a host batch.
+export const releaseBatch = (
+  items: ReturnType<typeof pending>,
+  mode: string,
+) => {
+  if (mode === 'attest') return [];
+  const active = items.filter(
+    (item) => item.key !== 'unplugin' || !item.bootstrap,
+  );
+  if (['verify', 'retry', 'authored'].includes(mode))
+    return active.length ? active : items;
+  if (active.some((item) => item.bootstrap)) return active;
+  return active.filter(
+    (item) => item.key === 'cli' || item.name === `@hostlib/${mode}`,
+  );
 };
 export const bump = (version: string, minor: boolean) => {
   compare(version, version);
@@ -98,7 +116,7 @@ export const synchronize = async (host: string, refresh = update) => {
   );
   const old = packages();
   for (const [key, path] of old)
-    if (key !== 'cli')
+    if (key !== 'cli' && key !== 'unplugin')
       cpSync(`${path}/dist`, join(tmp.path, key, 'dist'), { recursive: true });
   if (!(await refresh(host))) return false;
   pnpm('install', '--ignore-scripts', '--no-frozen-lockfile');
@@ -125,7 +143,8 @@ export const synchronize = async (host: string, refresh = update) => {
   const report = compareCoverage(before, next);
   const planned: string[] = [];
   for (const [key, dir] of packages()) {
-    if (key === 'cli' || (key === 'node' && moved)) continue;
+    if (key === 'cli' || key === 'unplugin' || (key === 'node' && moved))
+      continue;
     const baseline =
       moved && key === `node${primary.split('.')[0]}` ? 'node' : key;
     if (!old.has(baseline)) {

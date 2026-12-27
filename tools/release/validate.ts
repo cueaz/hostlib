@@ -15,6 +15,7 @@ const manifests = [
   'packages/node',
   'packages/web',
   'packages/workerd',
+  'packages/unplugin',
 ].map((dir) => `${dir}/package.json`);
 const allowed = new Set([
   ...manifests,

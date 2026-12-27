@@ -76,3 +76,48 @@ it('scopes changes to the published tree and ignores reverted output', () => {
   commit('app/dist/api.js', 'one', 'revert: change');
   assert.strictEqual(check(), 'undefined');
 });
+
+it('releases adapter sources and public types independently from the CLI', () => {
+  using temporary = mkdtempDisposableSync(
+    join(tmpdir(), 'hostlib-plugin-history-'),
+  );
+  const cwd = temporary.path;
+  const git = (...args: string[]) => execFileSync('git', args, { cwd });
+  git('init', '-q');
+  const commit = (file: string, message: string) => {
+    const path = join(cwd, 'packages/unplugin', file);
+    mkdirSync(join(path, '..'), { recursive: true });
+    writeFileSync(path, message);
+    git('add', '.');
+    git(
+      '-c',
+      'user.name=test',
+      '-c',
+      'user.email=test@example.invalid',
+      '-c',
+      'commit.gpgsign=false',
+      'commit',
+      '-qm',
+      message,
+    );
+  };
+  commit('src/index.ts', 'feat: initial');
+  git('tag', 'unplugin-v0.1.0');
+  const check = () =>
+    execFileSync(
+      process.execPath,
+      [
+        '--input-type=module',
+        '-e',
+        `import {changedSince} from ${JSON.stringify(resolve('tools/release/authored.ts'))}; console.log(changedSince('packages/unplugin','unplugin-v0.1.0'))`,
+      ],
+      { cwd, encoding: 'utf8' },
+    ).trim();
+  commit('test/pack.ts', 'fix: test only');
+  assert.equal(check(), 'undefined');
+  commit('types/vite.d.ts', 'fix: correct options');
+  assert.equal(check(), 'patch');
+  commit('src/rollup.ts', 'feat: expose adapter');
+  assert.equal(check(), 'minor');
+  assert.equal(authoredVersion('unplugin', '0.1.0', 'minor'), '0.2.0');
+});
