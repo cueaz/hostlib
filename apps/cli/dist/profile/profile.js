@@ -7,7 +7,7 @@ import { copyFileSync, existsSync, mkdirSync, mkdtempDisposableSync, renameSync,
 import { dirname, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { API } from 'typescript/sync';
-import { runtimeModule } from './runtime.js';
+import { stageProjection } from './projection.js';
 import { date, projectWorkerd, release, verifyWorker } from './workerd.js';
 export const generateProfile = (args) => {
     const { values } = parseArgs({
@@ -36,15 +36,7 @@ export const generateProfile = (args) => {
     mkdirSync(dirname(output), { recursive: true });
     using temp = mkdtempDisposableSync(join(dirname(output), '.profile-'));
     const dir = join(temp.path, 'dist');
-    mkdirSync(join(dir, 'cloudflare'), { recursive: true });
-    const manifest = Object.fromEntries(entries.map((e) => [e.path, e.surface]));
-    for (const entry of entries) {
-        const base = join(dir, entry.path.slice('workerd/'.length));
-        for (const [file, text] of entry.support ?? [])
-            writeFileSync(join(dirname(base), file), text);
-        writeFileSync(`${base}.d.ts`, entry.text);
-        writeFileSync(`${base}.js`, runtimeModule(entry));
-    }
+    mkdirSync(dir);
     const license = new URL('../../LICENSE', import.meta.url);
     copyFileSync(existsSync(license)
         ? license
@@ -58,10 +50,13 @@ export const generateProfile = (args) => {
         license: '(MIT AND Apache-2.0)',
     });
     json('versions.json', { workerd: release, ...profile });
-    json('coverage.json', {
-        schema: 1,
-        profiles: Object.fromEntries(entries.map((e) => [e.path, e.inventory])),
-    });
+    const { manifest, coverage } = stageProjection(api, temp.path, entries.map((entry) => {
+        if (!entry.path.startsWith('workerd/'))
+            throw new Error(`Invalid profile: ${entry.path}`);
+        const base = `dist/${entry.path.slice('workerd/'.length)}`;
+        return { entry, types: `${base}.d.ts`, js: `${base}.js` };
+    }));
+    json('coverage.json', coverage);
     verifyWorker(dir, manifest, profile);
     renameSync(dir, output);
     return output;

@@ -79,9 +79,13 @@ inventory is diagnostic and carries no independent signature.
 ## Source boundaries
 
 The registry in `tools/generator/hosts.ts` ties each package to its adapter
-and license. Each adapter returns one entry per public subpath. The emitter
-matches these against package exports, validates references and type checks
-the staged consumer before replacing outputs.
+and license. Each adapter returns one entry per public subpath. The package emitter resolves
+entries against the export map. Web declarations sit beside their runtime
+files so the CLI can follow Node's resolved path even for a new wildcard
+profile. Package builds and local workerd generation both use
+`tools/generator/projection.ts` to validate references, reject conflicting
+outputs and type-check the staged consumer before replacing any files.
+Runtime probes remain specific to the target host.
 
 - **Web** runs the pinned TypeScript DOM lib generator from a temporary copy.
   The adapter reads the build script's syntax tree and copies the shared

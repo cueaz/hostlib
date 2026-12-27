@@ -60,7 +60,7 @@ const snapshot = (
   const profile = selector ?? 'window';
   const name = `@hostlib/${host}`;
   const entry = web ? `globals/${profile}` : 'globals';
-  if (web && !/^[a-z]+(-[a-z]+)*$/.test(profile))
+  if (web && !/^[a-z][a-z0-9]*(-[a-z0-9]+)*$/.test(profile))
     throw new Error('Invalid web profile');
   const project = createRequire(resolve('package.json'));
   if (!web && selector !== undefined && !/^\d+$/.test(selector))
@@ -126,10 +126,12 @@ export const globals = globalThis;
   };
   const dist = join(dir, 'dist');
   if (web) {
-    const output = pkg.exports[`./${entry}`];
-    if (!output) throw new Error(`Unknown web profile: ${profile}`);
+    // Node already applied the package's export map, including wildcard
+    // profiles. Web entry points ship a declaration beside the resolved JS.
+    if (!runtime.endsWith('.js'))
+      throw new Error(`Invalid web runtime: ${runtime}`);
     mkdirSync(join(dist, 'LICENSES'), { recursive: true });
-    copyFileSync(join(root, '..', output.types), join(dist, 'globals.d.ts'));
+    copyFileSync(`${runtime.slice(0, -3)}.d.ts`, join(dist, 'globals.d.ts'));
     copyFileSync(
       join(root, 'environment.d.ts'),
       join(dist, 'environment.d.ts'),

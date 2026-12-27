@@ -341,6 +341,41 @@ ok(
     run('diff', 'web/globals/window', 'web/globals/worker', '--json'),
   ).removed.includes('document'),
 );
+// Simulate a newly discovered realm with only the package wildcard.
+// Exercise the installed CLI independently of the generator's export resolver.
+const webDist = join(installed('web'), 'dist');
+for (const ext of ['js', 'd.ts'])
+  copyFileSync(
+    join(webDist, `window.${ext}`),
+    join(webDist, `future2-worker.${ext}`),
+  );
+for (const op of ['generate', 'check'])
+  run(
+    op,
+    'web',
+    '--profile',
+    'future2-worker',
+    '--snapshot',
+    '--out',
+    'future',
+  );
+deepStrictEqual(
+  readFileSync(join(cwd, 'future/dist/globals.d.ts')),
+  readFileSync(join(webDist, 'window.d.ts')),
+);
+throws(
+  () =>
+    run(
+      'generate',
+      'web',
+      '--profile',
+      'environment',
+      '--snapshot',
+      '--out',
+      'blocked',
+    ),
+  /Cannot resolve/,
+);
 const config = join(cwd, 'hostlib.json');
 writeFileSync(config, JSON.stringify({ host: 'node', version: majors[0] }));
 run('generate');
@@ -496,6 +531,37 @@ for (const peer of ['typescript', 'workerd'])
     join(cwd, 'node_modules', peer),
     'dir',
   );
+// Both distribution paths must preserve the same declarations and wrappers.
+const standard = join(installed('workerd'), 'dist');
+const { inputs } = JSON.parse(
+  readFileSync(join(standard, 'versions.json'), 'utf8'),
+);
+run(
+  'generate',
+  'workerd',
+  '--date',
+  inputs.compatibilityDate,
+  '--out',
+  'standard',
+);
+const modules = (dir: string) =>
+  files(dir)
+    .filter((file) => file.endsWith('.js') || file.endsWith('.d.ts'))
+    .map((file) => file.slice(dir.length + 1));
+const generated = join(cwd, 'standard');
+deepStrictEqual(modules(generated), modules(standard));
+for (const file of modules(standard)) {
+  const source = readFileSync(join(standard, file), 'utf8');
+  // The profile is itself the package root. Only the notice path moves.
+  const notice = 'See dist/LICENSES/workerd.txt in the package.';
+  if (file.endsWith('.d.ts') && file !== 'environment.d.ts')
+    ok(source.includes(notice), file);
+  ok(
+    readFileSync(join(generated, file), 'utf8') ===
+      source.replace(notice, 'See LICENSES/workerd.txt in the package.'),
+    file,
+  );
+}
 for (const [folder, args] of [
   ['dated', ['--date', '2025-05-01', '--flag', 'nodejs_compat']],
   ['experimental', ['--experimental']],

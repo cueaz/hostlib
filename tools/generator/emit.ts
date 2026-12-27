@@ -21,11 +21,11 @@ import { isBuiltin } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import type { API } from 'typescript/sync';
+import { type ExportMap, resolveExport } from './exports.ts';
 import type { Entry } from './graph.ts';
 import { type Host, hosts } from './hosts.ts';
 import { lineSource, lines, maintenance } from './node.ts';
-import { runtimeModule } from './runtime.ts';
-import { verify } from './verify.ts';
+import { type Output, stageProjection } from './projection.ts';
 import { verifyWorker } from './workerd.ts';
 
 const packages = fileURLToPath(new URL('../../packages/', import.meta.url));
@@ -37,51 +37,9 @@ const write = (path: string, text: string) => {
   writeFileSync(path, text);
 };
 
-const names = (list: string[]) =>
-  list.map((name) => JSON.stringify(name)).join(' | ') || 'never';
-
-const createManifest = (entries: Entry[]) => {
-  const manifest = Object.fromEntries(
-    entries.map((entry) => [entry.path, entry.surface]),
-  );
-  strictEqual(
-    Object.keys(manifest).length,
-    entries.length,
-    'Duplicate profile',
-  );
-  const ids = new Set(
-    entries.flatMap(({ path, surface }) =>
-      Object.keys(surface.declarations).map((name) => `${path}#${name}`),
-    ),
-  );
-  for (const { path, surface } of entries) {
-    const targets = [
-      ...Object.values(surface.aliases),
-      ...Object.values(surface.globalTargets),
-      ...Object.values(surface.declarations).flatMap((d) => d.dependencies),
-    ];
-    for (const target of targets)
-      if (!ids.has(target))
-        throw new Error(`Dangling reference from ${path} to ${target}`);
-  }
-  return manifest;
-};
-
-const emitRuntime = async (
-  files: Map<string, string>,
-  entry: Entry,
-  js: string,
-) => {
+const verifyRuntime = async (entry: Entry, js: string) => {
   const { native, path, surface } = entry;
   const builtin = native?.startsWith('node:');
-  const code = runtimeModule(entry);
-  if (files.has(js))
-    strictEqual(files.get(js), code, `Conflicting output ${path}`);
-  else {
-    files.set(js, code);
-    write(js, code);
-  }
-
   if (
     native?.startsWith('cloudflare:') ||
     (native && builtin && !isBuiltin(native))
@@ -139,16 +97,11 @@ const compileCli = (dir: string) => {
 };
 
 const stage = async (api: API, dir: string, entries: Entry[]) => {
-  const files = new Map<string, string>();
-  const checks = [
-    'type Exact<A, B> = [A, B] extends [B, A] ? true : false;',
-    'type Assert<T extends true> = T;',
-  ];
-  const manifest = createManifest(entries);
+  const planned: Output[] = [];
   write(join(dir, 'package.json'), '{"type":"module"}');
-  const published = new Map<string, string>();
   const versions: Record<string, unknown> = {};
   const byPath = new Map(entries.map((entry) => [entry.path, entry]));
+  strictEqual(byPath.size, entries.length, 'Duplicate profile');
   for (const [host, { pkg, license, notice, inputs }] of Object.entries(
     hosts,
   )) {
@@ -162,7 +115,7 @@ const stage = async (api: API, dir: string, entries: Entry[]) => {
       join(dir, host, 'dist/versions.json'),
       `${JSON.stringify(metadata, null, 2)}\n`,
     );
-    const exports: Record<string, { types: string; default: string } | null> = {
+    const exports: ExportMap = {
       ...pkg.exports,
     };
     if (host === 'node') {
@@ -180,65 +133,36 @@ const stage = async (api: API, dir: string, entries: Entry[]) => {
         };
       }
     }
-    const outputs = Object.entries(exports).flatMap(([pattern, output]) => {
-      if (!output) return [];
-      if (!pattern.endsWith('/*')) return [{ key: pattern, output }];
-      const prefix = pattern.slice(0, -1);
-      const root = host + prefix.slice(1);
-      return entries
-        .filter(
-          (e) =>
-            e.path.startsWith(root) &&
-            !Object.hasOwn(exports, `.${e.path.slice(host.length)}`),
-        )
-        .map((entry) => {
-          const name = entry.path.slice(root.length);
-          return {
-            key: prefix + name,
-            output: {
-              types: output.types.replace('*', name),
-              default: output.default.replace('*', name),
-            },
-          };
-        });
-    });
-    for (const { key, output } of outputs) {
-      const path = host + key.slice(1);
-      const entry = byPath.get(path);
-      if (!entry) throw new Error(`Unmapped entry ${path}`);
-
-      const { surface } = entry;
-      const types = join(dir, host, output.types);
-      published.set(path, types);
-      const js = join(dir, host, output.default);
-      await emitRuntime(files, entry, js);
-      write(types, entry.text);
-      for (const [name, content] of entry.support ?? [])
-        write(join(dirname(types), name), content);
-      const specifier = JSON.stringify(
-        `./${host}/${output.types.slice(2).replace(/\.d\.(c?)ts$/, '.$1js')}`,
+    for (const [key, target] of Object.entries(exports))
+      if (target && !key.endsWith('/*') && !byPath.has(host + key.slice(1)))
+        throw new Error(`Unmapped entry ${host}${key.slice(1)}`);
+    for (const entry of entries) {
+      if (!entry.path.startsWith(`${host}/`)) continue;
+      const output = resolveExport(
+        exports,
+        `.${entry.path.slice(host.length)}`,
       );
-      const i = published.size;
-      if (entry.native?.startsWith('node:'))
-        checks.push(`import ${specifier};`);
-      else
-        checks.push(
-          `type Values${i} = Assert<Exact<keyof typeof import(${specifier}), ${names(surface.exports)}>>;`,
-        );
-      if (surface.globals)
-        checks.push(
-          `type Globals${i} = Assert<Exact<keyof import(${specifier}).Globals, keyof typeof globalThis | ${names(['globalThis', ...surface.globals])}>>;`,
-        );
+      // The snapshot CLI follows Node's resolved JS path to its declaration.
+      if (
+        host === 'web' &&
+        output.types !== output.default.replace(/\.js$/, '.d.ts')
+      )
+        throw new Error(`Expected paired Web declaration for ${entry.path}`);
+      planned.push({
+        entry,
+        types: `${host}/${output.types.slice(2)}`,
+        js: `${host}/${output.default.slice(2)}`,
+      });
     }
   }
   deepStrictEqual(
-    [...published.keys()].sort(),
-    Object.keys(manifest).sort(),
+    planned.map(({ entry }) => entry.path).sort(),
+    [...byPath.keys()].sort(),
     'Unpublished entry',
   );
-  const probe = join(dir, 'consumer.mts');
-  write(probe, checks.join('\n'));
-  verify(api, probe, published, entries);
+  const { manifest, coverage } = stageProjection(api, dir, planned);
+  for (const { entry, js } of planned)
+    await verifyRuntime(entry, join(dir, js));
   for (const line of lines) {
     if (!manifest[`node/v${line}/globals`]) continue;
     const base = join(dir, 'lines/dist', String(line));
@@ -268,16 +192,7 @@ const stage = async (api: API, dir: string, entries: Entry[]) => {
     join(dir, 'cli/dist/versions.json'),
     `${JSON.stringify(versions, null, 2)}\n`,
   );
-  const coverage = Object.fromEntries(
-    entries.map((entry) => {
-      if (!entry.inventory) throw new Error(`Missing inventory: ${entry.path}`);
-      return [entry.path, entry.inventory];
-    }),
-  );
-  write(
-    join(dir, 'cli/dist/coverage.json'),
-    `${JSON.stringify({ schema: 1, profiles: coverage })}\n`,
-  );
+  write(join(dir, 'cli/dist/coverage.json'), `${JSON.stringify(coverage)}\n`);
   write(join(dir, 'cli/dist/manifest.json'), `${JSON.stringify(manifest)}\n`);
 };
 
