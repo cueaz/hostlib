@@ -291,8 +291,16 @@ it('records only validated index changes on an unchanged main branch', {
   env.GITHUB_EVENT_NAME = 'workflow_dispatch';
   env.TREE = git('rev-parse', 'HEAD^{tree}');
   record();
-  assert.equal(
+  assert.deepEqual(
     JSON.parse(readFileSync(request, 'utf8')).variables.input.fileChanges,
-    undefined,
+    {
+      additions: [
+        {
+          path: 'package.json',
+          contents: readFileSync('package.json').toString('base64'),
+        },
+      ],
+      deletions: [],
+    },
   );
 });

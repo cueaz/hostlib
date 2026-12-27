@@ -54,12 +54,19 @@ const github = async <T>(query: string, variables: object): Promise<T> => {
   if (!response.ok) throw new Error(`GitHub HTTP ${response.status}`);
   const result = (await response.json()) as {
     data?: T;
-    errors?: { type?: string }[];
+    errors?: { type?: string; message?: string }[];
   };
-  if (result.errors?.length || !result.data)
+  if (result.errors?.length || !result.data) {
+    const error = result.errors?.[0];
+    const reason = error?.message
+      ?.replaceAll(token, '[redacted]')
+      .replace(/[\r\n]/g, ' ')
+      .replace(/[\w+/=]{64,}/g, '[redacted]')
+      .slice(0, 240);
     throw new Error(
-      `GitHub rejected request: ${result.errors?.[0]?.type ?? 'unknown error'}`,
+      `GitHub rejected request: ${error?.type ?? 'GraphQL'} ${reason ?? ''}`,
     );
+  }
   return result.data;
 };
 
@@ -103,6 +110,9 @@ const record = async () => {
     'Unexpected empty or modified index',
   );
   const tree = git('write-tree');
+  // Exercise the same blob upload path without changing any bytes. The
+  // returned tree must still match the tested commit exactly.
+  if (attest) changes.push({ path: 'package.json', deleted: false });
   const additions: { path: string; contents: string }[] = [];
   const deletions: { path: string }[] = [];
   for (const { path, deleted } of changes) {
@@ -125,7 +135,7 @@ const record = async () => {
         ? 'chore: attest verified host contracts'
         : 'fix: synchronize verified host contracts',
     },
-    ...(attest ? {} : { fileChanges: { additions, deletions } }),
+    fileChanges: { additions, deletions },
   };
   const data = await github<{ createCommitOnBranch: { commit: Commit } }>(
     mutation,
