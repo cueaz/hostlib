@@ -22,6 +22,7 @@ import { catalogRow } from './release/upstream.ts';
 const host = process.argv[2];
 if (host !== 'node' && host !== 'web' && host !== 'workerd')
   throw new Error('Expected web, node or workerd');
+
 const previousInputs = (name: 'web' | 'workerd') => {
   const file = `packages/${name}/dist/versions.json`;
   const current = JSON.parse(readFileSync(file, 'utf8')).inputs;
@@ -41,8 +42,10 @@ const previousInputs = (name: 'web' | 'workerd') => {
   }
   throw new Error(`No previous ${name} inputs. Fetch the full main history.`);
 };
+
 using workspace = mkdtempDisposableSync(join(tmpdir(), 'hostlib-matrix-'));
 const cwd = workspace.path;
+
 const paths = execFileSync('git', ['ls-files', '-z'], { encoding: 'utf8' })
   .split('\0')
   .filter(Boolean);

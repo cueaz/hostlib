@@ -15,8 +15,10 @@ export type Manifest = {
   peerDependencies?: Record<string, string>;
   scripts?: Record<string, string>;
 };
+
 export const validName = (name: string) =>
   /^(?:@[\w.-]+\/)?[\w-][\w.-]*$/.test(name);
+
 const manifest = (path: string): Manifest =>
   JSON.parse(readFileSync(join(path, 'package.json'), 'utf8'));
 

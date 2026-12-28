@@ -37,6 +37,7 @@ const commonJS = new Set([
   '__filename',
   '__dirname',
 ]);
+
 const newSurface = (source: string): Surface => ({
   source,
   types: [],
@@ -149,14 +150,26 @@ export const projectNode = (api: API, source = current): Entry[] => {
   const loader = globals.exports.filter((name) => commonJS.has(name));
   globals.exports = ['globals'];
   support.set('_internal/environment.d.cts', environment(api));
+
+  const exports = globals.types.map((name) => `  ${name},`).join('\n');
   const facade = `${nodeHeader}
+
 import type * as Scope from './_internal/scope.cjs';
-export type { ${globals.types.join(', ')} } from './_internal/scope.cjs';
-export type CommonJS = Pick<typeof Scope, ${loader.map((n) => JSON.stringify(n)).join(' | ')}>;
+
+export type {
+${exports}
+} from './_internal/scope.cjs';
+
+export type CommonJS = Pick<
+  typeof Scope,
+  ${loader.map((name) => JSON.stringify(name)).join(' | ')}
+>;
+
 export type Globals = Omit<typeof Scope, keyof CommonJS | "global" | "default"> & {
   readonly globalThis: Globals;
   readonly global: Globals;
 } & import('./_internal/environment.cjs').ECMAScriptGlobals;
+
 export declare const globals: Globals;
 `;
   globals.types.push('CommonJS', 'Globals');
@@ -247,16 +260,19 @@ export const maintenance: Record<string, string> = JSON.parse(
     'utf8',
   ),
 );
+
 export const lines = Object.keys(maintenance).map(Number);
 for (const line of lines)
   if (!Number.isSafeInteger(line) || !maintenance[line]?.startsWith(`${line}.`))
     throw new Error(`Invalid Node maintenance line ${line}`);
+
 export const lineSource = (line: number) => {
   const source = nodeSource(`node${line}`);
   if (!source.node.version.startsWith(`${line}.`))
     throw new Error(`Unexpected Node major ${source.node.version}`);
   return source;
 };
+
 export const projectNodeLines = (api: API) => {
   const entries = projectNode(api);
   for (const line of lines) {

@@ -28,6 +28,7 @@ import { resolveSymbol } from '../generator/node-bindings.ts';
 import { options, validate } from '../generator/program.ts';
 
 type Profiles = Record<string, Inventory>;
+
 // A declared class can exist solely in type space on a particular date.
 // The inventory test probes every binding independently in the native VM.
 export const typeOnlyWorker = (
@@ -46,10 +47,12 @@ export const typeOnlyWorker = (
     type.signature === value.signature
   );
 };
+
 const promoted = (path: string, key: string, old: Inventory, next: Inventory) =>
   typeOnlyWorker(path, key, old) &&
   next[key]?.status === 'transformed' &&
   !next[key]?.reason;
+
 export const compareCoverage = (old: Profiles, next: Profiles) => {
   const issues: string[] = [];
   let added = false;
@@ -173,6 +176,7 @@ type Evidence = {
   after: Profiles;
   changes: Set<string>;
 };
+
 // The adapter copies the full ambient input and appends a small facade.
 // Recompute every source fingerprint from the published module. Validate the
 // two generated lists independently and compare the remaining facade exactly.
@@ -218,16 +222,22 @@ const ambientContract = (
     ].join('\n'),
     profile,
   );
-  strictEqual(
-    tail.pop(),
-    `export type { Globals, ${names('type:').join(', ')} };`,
-    profile,
-  );
+  // Older snapshots use a single line. Check both spellings against the
+  // independent inventory, including order and the exact set of exported names.
+  const exports = tail.pop();
+  const types = names('type:');
+  const legacy = `export type { Globals, ${types.join(', ')} };`;
+  const lines = ['Globals', ...types].map((name) => `  ${name},`);
+  if (exports !== legacy) {
+    strictEqual(exports, ['export type {', ...lines, '};'].join('\n'), profile);
+  }
+
   return tail;
 };
 
 const nameOf = (s: Node) =>
   'name' in s ? (s.name as Node | undefined)?.getText() : undefined;
+
 const signatures = (
   statements: readonly Node[],
   name: string,
@@ -246,6 +256,7 @@ const signatures = (
     result.add(hash(texts.map((text) => text.replace(/^declare /, ''))));
   return result;
 };
+
 const upstreamChange = (
   evidence: Evidence,
   file: string,

@@ -39,13 +39,17 @@ const metadata = (name: string) =>
   JSON.parse(
     readFileSync(new URL(import.meta.resolve(`${name}/package.json`)), 'utf8'),
   ).version as string;
+
 const version = () => metadata('@cloudflare/workers-types');
+
 export const release = metadata('workerd');
+
 const releaseDate = (v: string) => {
   const match = /^\d+\.(\d{4})(\d{2})(\d{2})\.(\d+)$/.exec(v);
   if (!match) throw new Error(`Unknown Cloudflare version format: ${v}`);
   return { date: `${match[1]}-${match[2]}-${match[3]}`, patch: match[4] };
 };
+
 export const { date, patch } = releaseDate(release);
 export type Profile = {
   compatibilityDate: string;
@@ -56,6 +60,7 @@ export const standard: Profile = {
   compatibilityDate: date,
   compatibilityFlags: [],
 };
+
 export const validateProfile = (profile: Profile) => {
   const { compatibilityDate: day, compatibilityFlags: flags } = profile;
   if (
@@ -148,12 +153,14 @@ export default { async test(){
     source: `workerd@${release}/${path}.d.ts`,
   };
 };
+
 export const standardTypes = () => {
   const declarations = releaseDate(version());
   if (date !== declarations.date || patch !== declarations.patch)
     throw new Error('Update workerd and workers-types together');
   return runtimeTypes(standard);
 };
+
 const inspect = (profile: Profile) =>
   JSON.parse(
     runWorker(

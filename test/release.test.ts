@@ -60,6 +60,7 @@ it('selects only mature stable versions and intersects runtime and type releases
   );
   assert.throws(() => paired(['1.20261219.1'], ['5.20261219.2']));
 });
+
 it('preserves the existing major and updates maintained majors independently', () => {
   using tmp = mkdtempDisposableSync(join(tmpdir(), 'hostlib-major-'));
   const cwd = tmp.path;
@@ -92,6 +93,7 @@ it('preserves the existing major and updates maintained majors independently', (
     { '24': '24.2.3', '26': '26.3.1' },
   );
 });
+
 it('resumes incomplete batches without retagging maintenance releases as latest', () => {
   const first = pending(new Set());
   assert.strictEqual(first.filter((p) => p.bootstrap)?.length, 5);
@@ -105,6 +107,7 @@ it('resumes incomplete batches without retagging maintenance releases as latest'
   assert.strictEqual(bump('24.1.9', false), '24.1.10');
   assert.strictEqual(bump('24.1.9', true), '24.2.0');
 });
+
 it('detects lost exports and unreviewed exclusions', () => {
   const item = { status: 'emitted', signature: 'x', lines: [1] } as const;
   const entry = { ...item, lines: [1] };
@@ -118,6 +121,7 @@ it('detects lost exports and unreviewed exclusions', () => {
     ).issues.includes('a#g'),
   );
 });
+
 it('checks changed declaration trees including overload order and optionality', {
   timeout: 30000,
 }, () => {

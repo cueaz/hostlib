@@ -13,8 +13,10 @@ const paths = [
   'apps/cli/dist',
   'packages/node/lines',
 ];
+
 const git = (...args: string[]) =>
   execFileSync('git', [...args, '--', ...paths], { encoding: 'utf8' });
+
 switch (process.argv[2] ?? 'check') {
   case 'check': {
     const changes = git('status', '--porcelain=v1', '--untracked-files=all');

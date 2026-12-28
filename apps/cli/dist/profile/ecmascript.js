@@ -36,8 +36,14 @@ export const environment = (api) => {
     if (!names.length)
         throw new Error('Empty ECMAScript global object');
     const text = `${banner()}
-type Names = ${names.map((name) => JSON.stringify(name)).join(' | ')};
-export type ECMAScriptGlobals = Pick<typeof globalThis, Extract<Names, keyof typeof globalThis>>;
+
+type Names =
+${names.map((name) => `  | ${JSON.stringify(name)}`).join('\n')};
+
+export type ECMAScriptGlobals = Pick<
+  typeof globalThis,
+  Extract<Names, keyof typeof globalThis>
+>;
 `;
     cache.set(api, text);
     return text;

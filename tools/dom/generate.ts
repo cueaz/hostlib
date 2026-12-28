@@ -25,6 +25,7 @@ import { copyTree, runDom, stageModules } from './sandbox.ts';
 export const upstream = fileURLToPath(
   new URL('./node_modules/@typescript/dom-lib-generator/', import.meta.url),
 );
+
 const local = fileURLToPath(new URL('./', import.meta.url));
 
 const pin = /TypeScript-DOM-lib-generator\/tar\.gz\/([a-f0-9]{40})/.exec(

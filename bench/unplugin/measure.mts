@@ -30,12 +30,15 @@ const compile = async (enabled: boolean) => {
     },
   });
 };
+
 if (process.argv[2] === 'build') {
   await compile(process.argv[3] === 'on');
   process.exit(0);
 }
 const rows = ['pair,enabled,scenario,ms,requests'];
+
 const variants = (i: number) => (i % 2 ? [true, false] : [false, true]);
+
 for (const cold of [true, false]) {
   for (let i = -2; i < (cold ? 20 : 40); i++) {
     for (const enabled of variants(i)) {
@@ -61,9 +64,11 @@ for (const cold of [true, false]) {
   }
 }
 const { profiles } = JSON.parse(readFileSync('coverage.json', 'utf8'));
+
 const apis = Object.entries(profiles).flatMap(([name, items]) =>
   Object.keys(items as object).map((api) => [name, api]),
 );
+
 const data = JSON.stringify(apis);
 for (const dir of ['on', 'off']) writeFileSync(join(dir, 'apis.json'), data);
 const matches = apis.filter(([, api]) =>
@@ -76,14 +81,17 @@ const expected = [
   matches.map(([name, api]) => `${api} — ${name}`),
   Array.from(counts, ([name, n]) => `${name} (${n})`),
 ];
+
 const runs = [0, 40].flatMap((delay) =>
   Array.from({ length: 32 }, (_, i) =>
     variants(i).map((enabled) => ({ delay, enabled, pair: i - 2 })),
   ).flat(),
 );
+
 let index = 0;
 let requests = 0;
 const done = Promise.withResolvers<void>();
+
 const server = createServer((req, res) => {
   const path = new URL(req.url!, 'http://localhost').pathname;
   const run = runs[index];
@@ -164,6 +172,7 @@ const server = createServer((req, res) => {
  </script>`,
   );
 });
+
 using profile = mkdtempDisposableSync(join(tmpdir(), 'hostlib-chrome-'));
 server.listen(0, '127.0.0.1');
 await new Promise((r) => server.once('listening', r));
@@ -182,6 +191,7 @@ const browser = spawn(
 );
 browser.on('error', done.reject);
 const exit = new Promise((r) => browser.on('close', r));
+
 const timer = setTimeout(
   () => done.reject(Error(`Timed out on navigation ${index}`)),
   120000,

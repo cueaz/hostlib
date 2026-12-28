@@ -15,7 +15,9 @@ const specifier = '@hostlib/web/globals/window';
 const statement = `import {globals as page} from '${specifier}';`;
 const id = join(import.meta.dirname, 'route.tsx');
 const plugin = hostlib.rollup();
+
 const rewrite = (code: string, file = id) => plugin.transform(code, file);
+
 test('changes only the module specifier and preserves source positions', () => {
   const code = `import {globals as page, type Globals} from '${specifier}';
  const globalThis = null;
@@ -32,6 +34,7 @@ test('changes only the module specifier and preserves source positions', () => {
   assert.equal(rewrite(code).code, result.code);
   assert.notEqual(rewrite(code, `${id}x.tsx`).code, result.code);
 });
+
 test('preserves unsupported imports, inputs and loaders', () => {
   for (const code of [
     `import type { Globals } from '${specifier}'`,
@@ -55,6 +58,7 @@ test('preserves unsupported imports, inputs and loaders', () => {
   ])
     assert.equal(rewrite(statement, file) ?? null, null);
 });
+
 test('dry run and custom resolution veto leave imports intact', () => {
   const reasons: string[] = [];
   for (const include of [true, false]) {
@@ -67,6 +71,7 @@ test('dry run and custom resolution veto leave imports intact', () => {
   }
   assert.deepEqual(reasons, ['eligible', 'excluded']);
 });
+
 test('a different implementation must keep its side effects', () => {
   using dir = mkdtempDisposableSync(join(tmpdir(), 'hostlib-runtime-'));
   const path = join(dir.path, 'node_modules/@hostlib/web/globals');
@@ -77,6 +82,7 @@ test('a different implementation must keep its side effects', () => {
   );
   assert.equal(rewrite(statement, join(dir.path, 'test.js')), null);
 });
+
 test('a cycle may read an import before the importer body runs', async () => {
   using dir = mkdtempDisposableSync(join(import.meta.dirname, 'cycle-'));
   const file = join(dir.path, 'app.mjs');

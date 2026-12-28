@@ -4,14 +4,15 @@
  * SPDX-License-Identifier: MIT
  */
 import { banner } from './notices.js';
-export const runtimeModule = ({ native, surface }) => {
-    const builtin = native?.startsWith('node:');
-    const runtime = surface.exports.length === 0 && !native
-        ? 'export {};\n'
-        : builtin
-            ? `export * from '${native}';\nexport { default } from '${native}';\n`
-            : native
-                ? `export { ${surface.exports.join(', ')} } from '${native}';\n`
-                : 'export const globals = globalThis;\n';
-    return `${banner()}\n${runtime}`;
+const runtimeBody = ({ native, surface }) => {
+    if (!native) {
+        return surface.exports.length
+            ? 'export const globals = globalThis;'
+            : 'export {};';
+    }
+    if (native.startsWith('node:')) {
+        return `export * from '${native}';\nexport { default } from '${native}';`;
+    }
+    return `export { ${surface.exports.join(', ')} } from '${native}';`;
 };
+export const runtimeModule = (entry) => `${banner()}\n${runtimeBody(entry)}\n`;

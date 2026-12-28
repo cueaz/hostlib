@@ -54,6 +54,7 @@ it('blocks unexpected native binaries and install hooks even when scripts cannot
     assert.throws(() => inspect(tmp.path, pkg), /native dependency/);
   }
 });
+
 it('checks immutable action pins and dereferences annotated release tags', () => {
   const sha = 'a'.repeat(40);
   const step = `      - uses: actions/checkout@${sha} # v1.2.3`;
@@ -70,6 +71,7 @@ it('checks immutable action pins and dereferences annotated release tags', () =>
     /mismatch/,
   );
 });
+
 it('isolates DOM inputs, scopes writes and strips inherited credentials', () => {
   using tmp = mkdtempDisposableSync(join(tmpdir(), 'hostlib-restricted-'));
   const root = tmp.path;
@@ -97,6 +99,7 @@ writeFileSync('generated/allowed','ok');
     /Symlink/,
   );
 });
+
 it('keeps hosted generation offline and unprivileged', () => {
   if (process.env.HOSTLIB_OFFLINE === '1') {
     assert.notStrictEqual(process.getuid?.(), 0);

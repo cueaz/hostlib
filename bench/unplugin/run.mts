@@ -28,9 +28,12 @@ const engines = [
   'rspack',
   'bun',
 ];
+
 const cases = ['single', 'unused', 'lazy2', 'shared', 'lazy10'];
 const out = resolve('bundles');
+
 const put = (file: string, text: string) => writeFileSync(file, text);
+
 const rows = [];
 for (const shape of cases)
   for (const kind of ['import', 'local', 'direct', 'plugin']) {

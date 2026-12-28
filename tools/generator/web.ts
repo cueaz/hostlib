@@ -72,6 +72,7 @@ export const discoverProfiles = (api: API, dir: string) => {
     throw new Error(`Missing Web flavors: ${[...known.keys()].join(', ')}`);
   return result;
 };
+
 export const projectWeb = (api: API) => {
   using build = generateDom(api);
   return discoverProfiles(api, join(build.path, 'generated')).map(

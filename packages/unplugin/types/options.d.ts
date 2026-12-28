@@ -4,6 +4,13 @@
  * SPDX-License-Identifier: MIT
  */
 
+export type Decision =
+  | 'unsupported'
+  | 'excluded'
+  | 'runtime'
+  | 'eligible'
+  | 'rewritten';
+
 export interface Options {
   /** Opt out of rewriting files that use aliases or custom resolution. */
   include?: (id: string, specifier: string) => boolean;
@@ -12,6 +19,6 @@ export interface Options {
   onDecision?: (event: {
     id: string;
     specifier: string;
-    reason: 'unsupported' | 'excluded' | 'runtime' | 'eligible' | 'rewritten';
+    reason: Decision;
   }) => void;
 }

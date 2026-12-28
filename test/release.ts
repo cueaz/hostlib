@@ -74,6 +74,7 @@ export const rehearse = async (dir: string, key: string) => {
   await run(item, existing, false);
   deepStrictEqual(calls, [[file, distTag]]);
 };
+
 if (import.meta.main) {
   const dir = process.argv[2]!;
   const files = readdirSync(dir).filter((file) => file.endsWith('.tgz'));

@@ -15,6 +15,7 @@ const allowed = new Set([
   'actions/download-artifact',
   'pnpm/action-setup',
 ]);
+
 export const pins = (workflow: string) => {
   const result = new Map<string, string>();
   for (const line of workflow.split('\n')) {
@@ -35,6 +36,7 @@ export const pins = (workflow: string) => {
   if (!result.size) throw new Error('Missing pinned actions');
   return result;
 };
+
 export const verifyTags = (
   actions: Map<string, string>,
   lookup: (repo: string, ref: string) => string,
@@ -56,6 +58,7 @@ export const verifyTags = (
     console.log(id, sha);
   }
 };
+
 if (import.meta.main) {
   const dir = '.github/workflows';
   const contents = readdirSync(dir)

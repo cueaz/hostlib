@@ -19,6 +19,7 @@ import { join, relative, sep } from 'node:path';
 import { dependencies, type Manifest } from './dependencies.ts';
 
 const read = (path: string) => readFileSync(path, 'utf8');
+
 const summary = (message: string) => {
   console.log(message);
   if (process.env.GITHUB_STEP_SUMMARY)
@@ -59,6 +60,7 @@ export const inventory = (lock: string) => {
   if (!items.size) throw new Error('Empty lockfile');
   return items;
 };
+
 export const changes = (
   previous: Map<string, string>,
   current: Map<string, string>,
@@ -72,12 +74,15 @@ export const changes = (
   for (const id of previous.keys()) if (!current.has(id)) lines.push(`- ${id}`);
   return lines.sort();
 };
+
 const trustedNative = [
   [/^@biomejs\/cli-[\w-]+$/, /^biome(?:\.exe)?$/],
   [/^@typescript\/typescript-[\w-]+$/, /^lib\/tsc(?:\.exe)?$/],
   [/^@cloudflare\/workerd-[\w-]+$/, /^bin\/workerd(?:\.exe)?$/],
 ] as const;
+
 const header = Buffer.alloc(4);
+
 const native = (path: string) => {
   if (/\.(?:node|dylib|so|wasm|dll|exe)$/i.test(path)) return true;
   const fd = openSync(path, 'r');
@@ -90,11 +95,13 @@ const native = (path: string) => {
     closeSync(fd);
   }
 };
+
 const files = (dir: string) =>
   readdirSync(dir, { recursive: true, withFileTypes: true })
     .filter((f) => f.isFile())
     .map((f) => join(f.parentPath, f.name))
     .sort();
+
 export const inspect = (root: string, pkg: Manifest) => {
   const risks: string[] = [];
   for (const stage of ['preinstall', 'install', 'postinstall', 'prepare']) {
@@ -121,6 +128,7 @@ export const inspect = (root: string, pkg: Manifest) => {
   }
   return risks;
 };
+
 const installedPackages = () => {
   const installed = new Map<string, Manifest>();
   for (const dir of ['.', 'tools/dom', 'apps/cli', 'packages/unplugin']) {
@@ -135,6 +143,7 @@ const installedPackages = () => {
   }
   return installed;
 };
+
 export const audit = (base?: string) => {
   const current = inventory(read('pnpm-lock.yaml'));
   if (base && base !== '0'.repeat(40)) {
@@ -159,6 +168,7 @@ export const audit = (base?: string) => {
       .join('\n')}`,
   );
 };
+
 export const evidence = (dir: string) => {
   const hash = (file: string) =>
     createHash('sha256').update(readFileSync(file)).digest('hex');
@@ -219,6 +229,7 @@ export const evidence = (dir: string) => {
     `${JSON.stringify({ inputs: entries(inputs), upstream: Object.fromEntries(Object.entries(upstream).sort()), outputs: entries(outputs), archives }, null, 2)}\n`,
   );
 };
+
 if (import.meta.main) {
   if (process.argv[2] === 'evidence') evidence(process.argv[3]!);
   else audit(process.env.BASE);

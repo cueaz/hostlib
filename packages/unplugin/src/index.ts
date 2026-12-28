@@ -8,14 +8,11 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { isAbsolute, relative } from 'node:path';
-import { parse } from '@babel/parser';
 import MagicString from 'magic-string';
 import { createUnplugin } from 'unplugin';
+import type { Decision, Options } from '../types/options.js';
+import { profileImports } from './imports.ts';
 
-import type { Options } from '../types/options.js';
-
-const profile =
-  /^@hostlib\/(?:web\/globals\/[a-z][a-z0-9-]*|(?:node|workerd)\/globals)$/;
 const virtual = /^virtual-hostlib-[a-f0-9]{32}\.js$/;
 const runtime = `/**
  * @license
@@ -42,100 +39,61 @@ const matchesRuntime = (id: string, source: string) => {
 
 // Keep the imported binding in a leaf module. Moving it into the importer
 // changes initialization order in cycles and can capture a local globalThis.
+const virtualId = (id: string, specifier: string) => {
+  const hash = createHash('sha256')
+    .update(relative(process.cwd(), id))
+    .update('\0')
+    .update(specifier)
+    .digest('hex');
+
+  return `virtual-hostlib-${hash.slice(0, 32)}.js`;
+};
+
+const decision = (
+  options: Options,
+  id: string,
+  specifier: string,
+): Decision => {
+  if (options.include?.(id, specifier) === false) return 'excluded';
+  if (!matchesRuntime(id, specifier)) return 'runtime';
+  return options.dryRun ? 'eligible' : 'rewritten';
+};
+
+const transform = (options: Options, code: string, id: string) => {
+  if (!eligible(id) || !code.includes('@hostlib/')) return null;
+
+  let output: MagicString | undefined;
+  for (const { specifier, range } of profileImports(code, id)) {
+    const reason = range ? decision(options, id, specifier) : 'unsupported';
+    options.onDecision?.({ id, specifier, reason });
+    if (!range || reason !== 'rewritten') continue;
+
+    output ??= new MagicString(code);
+    output.overwrite(
+      range.start,
+      range.end,
+      JSON.stringify(virtualId(id, specifier)),
+    );
+  }
+
+  if (!output) return null;
+  return {
+    code: output.toString(),
+    map: output.generateMap({ hires: true, source: id, includeContent: true }),
+  };
+};
+
 export const hostlib = createUnplugin<Options | undefined, false>(
-  (options) => ({
+  (options = {}) => ({
     name: '@hostlib/unplugin',
     enforce: 'pre',
     vite: { apply: 'build' },
-    resolveId(id) {
-      return virtual.test(id) ? id : null;
-    },
-    loadInclude(id) {
-      return virtual.test(id);
-    },
-    load(id) {
-      return virtual.test(id) ? runtime : null;
-    },
+
+    resolveId: (id) => (virtual.test(id) ? id : null),
+    loadInclude: (id) => virtual.test(id),
+    load: (id) => (virtual.test(id) ? runtime : null),
+
     transformInclude: eligible,
-    transform(code, id) {
-      if (!eligible(id) || !code.includes('@hostlib/')) return null;
-      let body: ReturnType<typeof parse>['program']['body'];
-      try {
-        const plugins: ('typescript' | 'jsx')[] = [];
-        if (/\.[cm]?tsx?$/.test(id)) plugins.push('typescript');
-        if (id.endsWith('x')) plugins.push('jsx');
-        body = parse(code, { sourceType: 'module', plugins }).program.body;
-      } catch {
-        // A later loader may understand additional syntax.
-        return null;
-      }
-      let output: MagicString | undefined;
-      for (const node of body) {
-        if (
-          node.type !== 'ImportDeclaration' ||
-          node.importKind === 'type' ||
-          node.attributes?.length ||
-          node.phase
-        )
-          continue;
-        const { source, specifiers } = node;
-        if (!profile.test(source.value)) continue;
-        const report = (
-          reason: Parameters<NonNullable<Options['onDecision']>>[0]['reason'],
-        ) => options?.onDecision?.({ id, specifier: source.value, reason });
-        if (
-          source.start == null ||
-          source.end == null ||
-          !specifiers.some(
-            (s) => s.type === 'ImportSpecifier' && s.importKind !== 'type',
-          ) ||
-          !specifiers.every(
-            (s) =>
-              s.type === 'ImportSpecifier' &&
-              (s.importKind === 'type' ||
-                (s.imported.type === 'Identifier' &&
-                  s.imported.name === 'globals')),
-          )
-        ) {
-          report('unsupported');
-          continue;
-        }
-        if (options?.include?.(id, source.value) === false) {
-          report('excluded');
-          continue;
-        }
-        if (!matchesRuntime(id, source.value)) {
-          report('runtime');
-          continue;
-        }
-        if (options?.dryRun) {
-          report('eligible');
-          continue;
-        }
-        report('rewritten');
-        const hash = createHash('sha256')
-          .update(relative(process.cwd(), id))
-          .update('\0')
-          .update(source.value)
-          .digest('hex')
-          .slice(0, 32);
-        output ??= new MagicString(code);
-        output.overwrite(
-          source.start,
-          source.end,
-          JSON.stringify(`virtual-hostlib-${hash}.js`),
-        );
-      }
-      return output
-        ? {
-            code: output.toString(),
-            map: output.generateMap({
-              hires: true,
-              source: id,
-              includeContent: true,
-            }),
-          }
-        : null;
-    },
+    transform: (code, id) => transform(options, code, id),
   }),
 );

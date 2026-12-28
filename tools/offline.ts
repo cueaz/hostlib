@@ -15,6 +15,7 @@ const args = process.argv.slice(2);
 const hosted = process.env.HOSTLIB_ISOLATE === '1';
 using home = mkdtempDisposableSync(join(tmpdir(), 'hostlib-offline-'));
 const { PATH, HOSTLIB_CANDIDATES } = process.env;
+
 const result = hosted
   ? spawnSync(
       '/usr/bin/sudo',

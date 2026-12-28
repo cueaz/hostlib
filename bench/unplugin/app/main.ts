@@ -12,6 +12,7 @@ export type Entry = [string, string];
 const entries: Entry[] = await page
   .fetch('./apis.json')
   .then((response) => response.json());
+
 const input = page.document.querySelector('input')!;
 const output = page.document.querySelector('ol')!;
 let generation = 0;

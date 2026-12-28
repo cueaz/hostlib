@@ -15,9 +15,11 @@ import { join } from 'node:path';
 const rows = JSON.parse(readFileSync('build.json', 'utf8'));
 const results: Record<string, unknown>[] = [];
 const { promise, resolve, reject } = Promise.withResolvers<void>();
+
 let hits = 0,
   base = 0,
   first = 0;
+
 const server = createServer((req, res) => {
   const url = new URL(req.url!, 'http://localhost');
   const [, id, file] = url.pathname.split('/');

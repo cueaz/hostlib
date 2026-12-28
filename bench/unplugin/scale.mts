@@ -23,6 +23,7 @@ writeFileSync(
     (_, i) => `export {f as f${i}} from './m${i}.js';`,
   ).join('\n'),
 );
+
 const moduleAt = (i: number, candidates: number, change = 0) => {
   const binding =
     i < candidates
@@ -34,6 +35,7 @@ const moduleAt = (i: number, candidates: number, change = 0) => {
       `export function f(){return [${i + change},${binding ? 'page' : 'globalThis'}.document.title]}`,
   );
 };
+
 for (const candidates of [0, 10, 1000]) {
   for (let i = 0; i < count; i++) moduleAt(i, candidates);
   for (let pair = -1; pair < 10; pair++) {

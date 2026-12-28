@@ -43,6 +43,7 @@ const metadata = (path: string) => {
     index: join(dirname(path), types),
   };
 };
+
 const mitHeader = (input: ReturnType<typeof metadata>, notice: string) => {
   const text = readFileSync(join(input.root, 'LICENSE'), 'utf8');
   const copyrights = text
@@ -72,11 +73,14 @@ export const nodeSource = (
     undiciHeader: mitHeader(undici, 'dist/LICENSES/undici.txt'),
   };
 };
+
 export const current = nodeSource('@types/node');
 export const { node, undici } = current;
 export const scope = '_internal/scope';
+
 export const local = (base: string, file: string) =>
   relative(base, file).replaceAll('\\', '/');
+
 const specifier = (key: string, target: string) => {
   const path = posix.relative(posix.dirname(key), `${target}.cjs`);
   return path.startsWith('.') ? path : `./${path}`;
@@ -165,6 +169,7 @@ export const forwarders = (program: Program) => {
     if (bodies.get(`node:${name}`) === body) aliases.add(name);
   return aliases;
 };
+
 // A variable can be declared in both a script and a global augmentation.
 // Preserve the augmentation so its lexical dependencies remain in scope.
 export const repeatedGlobal = (program: Program, s: Statement) => {
@@ -185,8 +190,10 @@ export const repeatedGlobal = (program: Program, s: Statement) => {
       );
     });
 };
+
 export const polyfill = (path: string, s: Statement) =>
   path.startsWith('compatibility/') && isInterfaceDeclaration(s);
+
 export const collectNode = (program: Program, source: typeof current) => {
   const { node, undici } = source;
   const aliases = forwarders(program);

@@ -7,15 +7,19 @@
 import type { Entry } from './graph.ts';
 import { banner } from './notices.ts';
 
-export const runtimeModule = ({ native, surface }: Entry) => {
-  const builtin = native?.startsWith('node:');
-  const runtime =
-    surface.exports.length === 0 && !native
-      ? 'export {};\n'
-      : builtin
-        ? `export * from '${native}';\nexport { default } from '${native}';\n`
-        : native
-          ? `export { ${surface.exports.join(', ')} } from '${native}';\n`
-          : 'export const globals = globalThis;\n';
-  return `${banner()}\n${runtime}`;
+const runtimeBody = ({ native, surface }: Entry) => {
+  if (!native) {
+    return surface.exports.length
+      ? 'export const globals = globalThis;'
+      : 'export {};';
+  }
+
+  if (native.startsWith('node:')) {
+    return `export * from '${native}';\nexport { default } from '${native}';`;
+  }
+
+  return `export { ${surface.exports.join(', ')} } from '${native}';`;
 };
+
+export const runtimeModule = (entry: Entry) =>
+  `${banner()}\n${runtimeBody(entry)}\n`;

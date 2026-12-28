@@ -24,8 +24,10 @@ import { parseArgs } from 'node:util';
 import { deployment } from './wrangler.ts';
 
 const marker = '.hostlib.sha256';
+
 const json = (file: string, value: unknown) =>
   writeFileSync(file, `${JSON.stringify(value, null, 2)}\n`);
+
 const digest = (dir: string) => {
   const hash = createHash('sha256');
   if (!lstatSync(dir).isDirectory())

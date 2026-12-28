@@ -10,8 +10,11 @@ import { generate } from './generate.ts';
 
 const read = (path: string) =>
   readFileSync(new URL(path, import.meta.url), 'utf8');
-const loadManifest = (): Record<string, Surface> =>
-  JSON.parse(read('./manifest.json'));
+
+type Manifest = Record<string, Surface>;
+
+const loadManifest = (): Manifest => JSON.parse(read('./manifest.json'));
+
 const usage = `hostlib — inspect and pin TypeScript host APIs
 
   hostlib list [--json]
@@ -30,30 +33,70 @@ Targets
 Omit the target to use hostlib.json. Use --snapshot for a standalone copy.
 Diff compares global names only. Run hostlib --version for the CLI version.`;
 
-const explain = (
-  manifest: Record<string, Surface>,
-  path: string,
-  name: string,
+const find = (manifest: Manifest, name: string, json: boolean) => {
+  const results = Object.entries(manifest).flatMap(([path, api]) => {
+    const matches = [];
+    if (api.globals?.includes(name)) matches.push(`globals.${name}`);
+    if (api.exports.includes(name)) matches.push(`export ${name}`);
+    if (api.types.includes(name)) matches.push(`type ${name}`);
+    if (!matches.length) return [];
+
+    const version = /^node\/v(\d+)\//.exec(path)?.[1];
+    const specifier = `@hostlib/${path.replace(/^node\/v\d+\//, 'node/')}`;
+    return [{ profile: path, specifier, version, matches }];
+  });
+
+  if (json) return JSON.stringify(results);
+  if (!results.length) return `No declaration for ${name}`;
+
+  return results
+    .map(({ specifier, version, matches }) => {
+      const pin = version ? ` (@hostlib/node@${version})` : '';
+      return `${specifier}${pin}  ${matches.join(', ')}`;
+    })
+    .join('\n');
+};
+
+const diff = (
+  manifest: Manifest,
+  left: string,
+  right: string,
+  json: boolean,
 ) => {
+  const before = manifest[left]?.globals;
+  const after = manifest[right]?.globals;
+  if (!before || !after) {
+    throw new Error('Expected two global profiles. Run hostlib list.');
+  }
+
+  const removed = [...new Set(before).difference(new Set(after))];
+  const added = [...new Set(after).difference(new Set(before))];
+  if (json) return JSON.stringify({ left, right, removed, added });
+
+  return [
+    `- ${left} only (${removed.length})`,
+    ...removed.map((name) => `- ${name}`),
+    `+ ${right} only (${added.length})`,
+    ...added.map((name) => `+ ${name}`),
+  ].join('\n');
+};
+
+const explain = (manifest: Manifest, path: string, name: string) => {
   if (!Object.hasOwn(manifest, path)) return;
   const surface = manifest[path]!;
-  if (
-    ![
-      ...surface.types,
-      ...surface.exports,
-      ...(surface.globals ?? []),
-    ].includes(name)
-  )
-    return;
+  const global = surface.globals?.includes(name);
+  const member = surface.types.includes(name) || surface.exports.includes(name);
+  if (!global && !member) return;
+
   const local = `${path}#${name}`;
   const targets = new Set<string>();
-  if (surface.globals?.includes(name))
+  if (global)
     targets.add(
       Object.hasOwn(surface.globalTargets, name)
         ? surface.globalTargets[name]!
         : local,
     );
-  if (surface.types.includes(name) || surface.exports.includes(name))
+  if (member)
     targets.add(
       Object.hasOwn(surface.aliases, name) ? surface.aliases[name]! : local,
     );
@@ -122,63 +165,30 @@ export const runCli = async ([command, ...args]: string[]): Promise<string> => {
   if (json) args.pop();
   const [left = '', right = ''] = args;
   const manifest = loadManifest();
-  const entries = Object.entries(manifest);
+
   if (command === 'list' && !args.length) {
-    if (json)
-      return JSON.stringify(
-        entries.map(([profile, api]) => ({ profile, source: api.source })),
-      );
-    return entries.map(([path, api]) => `${path}  ${api.source}`).join('\n');
+    const entries = Object.entries(manifest);
+    const profiles = entries.map(([profile, api]) => ({
+      profile,
+      source: api.source,
+    }));
+    if (json) return JSON.stringify(profiles);
+    return profiles
+      .map(({ profile, source }) => `${profile}  ${source}`)
+      .join('\n');
   }
-  if (command === 'find' && args.length === 1) {
-    const results = entries.flatMap(([path, api]) => {
-      const matches = [];
-      if (api.globals?.includes(left)) matches.push(`globals.${left}`);
-      if (api.exports?.includes(left)) matches.push(`export ${left}`);
-      if (api.types.includes(left)) matches.push(`type ${left}`);
-      if (!matches.length) return [];
-      const version = /^node\/v(\d+)\//.exec(path)?.[1];
-      const specifier = `@hostlib/${path.replace(/^node\/v\d+\//, 'node/')}`;
-      return [{ profile: path, specifier, version, matches }];
-    });
-    if (json) return JSON.stringify(results);
-    return (
-      results
-        .map(
-          ({ specifier, version, matches }) =>
-            `${specifier}${version ? ` (@hostlib/node@${version})` : ''}  ${matches.join(', ')}`,
-        )
-        .join('\n') || `No declaration for ${left}`
-    );
-  }
+
+  if (command === 'find' && args.length === 1)
+    return find(manifest, left, json);
+  if (command === 'diff' && args.length === 2)
+    return diff(manifest, left, right, json);
+
   if (command === 'explain' && args.length === 2) {
     const explanation = explain(manifest, left, right);
     if (explanation) return explanation;
     throw new Error(`Unknown declaration: ${left}#${right}`);
   }
-  if (command === 'diff' && args.length === 2) {
-    const a = manifest[left]?.globals;
-    const b = manifest[right]?.globals;
-    if (a && b) {
-      const removed = new Set(a).difference(new Set(b));
-      const added = new Set(b).difference(new Set(a));
-      if (json)
-        return JSON.stringify({
-          left,
-          right,
-          removed: [...removed],
-          added: [...added],
-        });
-      return [
-        `- ${left} only (${removed.size})`,
-        ...removed.values().map((name) => `- ${name}`),
-        `+ ${right} only (${added.size})`,
-        ...added.values().map((name) => `+ ${name}`),
-      ].join('\n');
-    }
-  }
-  if (command === 'diff' && args.length === 2)
-    throw new Error('Expected two global profiles. Run hostlib list.');
+
   throw new Error(
     `Invalid command or arguments: ${command}. Run hostlib --help.`,
   );

@@ -17,28 +17,36 @@ export const projectAmbient = (api, root, path, source, scope, notice, available
     const surface = analyze(program.getProject().checker, [
         { file, path, source, ambient: true },
     ]).get(path);
-    if (available)
+    if (available) {
         surface.globals = surface.globals.filter((name) => available.has(name));
+    }
     if (!surface.types.includes(scope))
         throw new Error(`Missing ${scope}`);
-    // Preserve overloads and documentation. Shadow globalThis so recursive
-    // references in self and defaultView cannot reach the consumer's globals.
     const header = attribution(source, notice, [], 'Apache-2.0');
     // Preserve original line numbers without changing the consumer's lib set.
     const original = file.text.replace(/^[ \t]*\/\/\/[ \t]*<reference\s+lib=[^>]+\/>[ \t]*$/gm, '');
+    // Keep upstream declarations intact. Only the appended facade belongs to us.
+    // Its local globalThis keeps self and defaultView inside the selected profile.
+    const bindings = surface.globals.map((name) => `  readonly ${name}: typeof ${name};`);
+    const exports = ['Globals', ...surface.types].map((name) => `  ${name},`);
     const text = `${header}
 ${original}
 interface HostBindings {
   readonly globalThis: Globals;
-${surface.globals.map((name) => `  readonly ${name}: typeof ${name};`).join('\n')}
+${bindings.join('\n')}
 }
+
 type Globals = Pick<${scope}, keyof ${scope} & keyof HostBindings>
   & Omit<HostBindings, keyof ${scope}>
   & import('./environment.js').ECMAScriptGlobals;
+
 declare const globalThis: Globals;
 declare const globals: Globals;
+
 export { globals };
-export type { Globals, ${surface.types.join(', ')} };
+export type {
+${exports.join('\n')}
+};
 `;
     surface.types.unshift('Globals');
     surface.exports.push('globals');

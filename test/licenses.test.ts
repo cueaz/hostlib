@@ -23,6 +23,7 @@ const approved = {
   dom: 'a5e9f9b1575301c7a7a03508fdaa2e05a918cc17fd21c6e898096a96d6a34f61',
   workerd: '0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594',
 };
+
 const checkText = (file: string, name: keyof typeof approved) => {
   const digest = createHash('sha256').update(readFileSync(file)).digest('hex');
   assert.strictEqual(
@@ -31,6 +32,7 @@ const checkText = (file: string, name: keyof typeof approved) => {
     `Review changed license text in ${file}`,
   );
 };
+
 const checkPackage = (root: string, license: string, files: string[]) => {
   const path = join(root, 'package.json');
   assert.strictEqual(

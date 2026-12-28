@@ -10,6 +10,7 @@ import { isBuiltin } from 'node:module';
 
 const pkg = process.argv[2] ?? '@hostlib/node';
 const directory = new URL('./', import.meta.resolve(`${pkg}/globals`));
+
 const names = readdirSync(directory, { recursive: true, encoding: 'utf8' })
   .filter(
     (file) =>

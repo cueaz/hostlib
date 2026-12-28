@@ -31,7 +31,9 @@ import {
 import { typeOnlyWorker } from '../tools/release/compatibility.ts';
 
 const read = (path: string) => JSON.parse(readFileSync(path, 'utf8'));
+
 const snapshot = 'apps/cli/dist/coverage.json';
+
 it('verifies every declared worker global independently against the running VM', () => {
   const records: Inventory = read(snapshot).profiles['workerd/globals'];
   const names = Object.keys(records)

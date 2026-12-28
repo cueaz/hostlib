@@ -17,7 +17,9 @@ const files = (dir: string) =>
   readdirSync(dir, { recursive: true, withFileTypes: true })
     .filter((file) => file.isFile())
     .map((file) => resolve(file.parentPath, file.name));
+
 const packages = ['web', 'node', 'workerd'];
+
 const outputs = [
   ...packages.flatMap((name) => files(`packages/${name}/dist`)),
   ...files('packages/node/lines'),
