@@ -1,6 +1,6 @@
 {
   "@hostlib/web": {
-    "version": "2.0.1",
+    "version": "0.1.0",
     "inputs": {
       "@mdn/browser-compat-data": "8.1.8",
       "@typescript/dom-lib-generator": "45f02a64c57643ab8eb0465d6fa2dde68a8903d0",

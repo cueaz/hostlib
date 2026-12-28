@@ -13,6 +13,7 @@ import { nodeVersions, read } from './upstream.ts';
 const tags = new Set(
   execFileSync('git', ['tag', '--list'], { encoding: 'utf8' }).split('\n'),
 );
+
 const mode = process.argv[2] ?? 'retry';
 if (
   !['verify', 'attest', 'retry', 'authored', 'node', 'web', 'workerd'].includes(
@@ -23,19 +24,25 @@ if (
 const initial = pending(tags);
 const waiting = releaseBatch(initial, mode);
 const hostRun = ['node', 'web', 'workerd'].includes(mode);
+
 const canAuthor =
   (hostRun || mode === 'authored') &&
   initial.every((item) => item.key === 'unplugin' && item.bootstrap);
+
 const manual = canAuthor && authored(tags);
+
 const changed =
   manual || (hostRun && !waiting.length && (await synchronize(mode)));
+
 const plan = changed
   ? releaseBatch(pending(tags), manual ? 'authored' : mode)
   : waiting;
+
 const lines = [
   ...Object.keys(read(nodeVersions)),
   read('packages/node/package.json').version.split('.')[0],
 ];
+
 const result = {
   changed,
   plan,

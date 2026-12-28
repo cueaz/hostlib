@@ -52,6 +52,19 @@ it('checks staged changes independently of the working tree', {
   git('add', '.');
   validate();
   git('commit', '-qm', 'migration');
+  for (const path of [
+    'apps/cli/package.json',
+    'packages/web/package.json',
+    'packages/unplugin/package.json',
+  ]) {
+    write(
+      path,
+      JSON.stringify({ ...JSON.parse(read(path)), version: '1.0.0' }),
+    );
+    git('add', path);
+    assert.throws(validate, /explicit manifest change/);
+    git('restore', '--staged', '--worktree', path);
+  }
   for (const [path, data] of Object.entries({
     'tools/release/validate.ts': 'unexpected',
     'package.json': JSON.stringify({
@@ -221,7 +234,7 @@ it('records only validated index changes on an unchanged main branch', {
   assert.ok(!existsSync(request));
   const file = 'packages/web/package.json';
   const text = readFileSync(file, 'utf8');
-  const candidate = `${JSON.stringify({ ...JSON.parse(text), version: '8.0.0' })}\n`;
+  const candidate = `${JSON.stringify({ ...JSON.parse(text), version: '0.8.0' })}\n`;
   const old = 'packages/web/dist/old.js';
   const next = 'packages/web/dist/new.js';
   write(old, 'old');

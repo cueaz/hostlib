@@ -19,6 +19,7 @@ export type Release = {
   version: string;
   distTag: string;
 };
+
 export const validateRelease = ({ key, name, version, distTag }: Release) => {
   for (const value of [key, name, version, distTag])
     strictEqual(typeof value, 'string');
@@ -28,14 +29,13 @@ export const validateRelease = ({ key, name, version, distTag }: Release) => {
   const maintenance = /^node\d+$/.test(key);
   if (maintenance) strictEqual(key, `node${line}`);
   strictEqual(distTag, maintenance ? `node-${line}` : 'latest');
-  strictEqual(
-    name,
-    key === 'cli' ? 'hostlib' : `@hostlib/${maintenance ? 'node' : key}`,
-  );
+  strictEqual(name, `@hostlib/${maintenance ? 'node' : key}`);
   return `${name.split('/').at(-1)}-v${version}`;
 };
+
 export const archiveUrl = (name: string, version: string) =>
   `https://registry.npmjs.org/${name}/-/${name.split('/').at(-1)}-${version}.tgz`;
+
 export const registry = async (url: string, wait = false) => {
   const deadline = Date.now() + 600000;
   for (let attempt = 0; ; attempt++) {
@@ -54,16 +54,20 @@ export const registry = async (url: string, wait = false) => {
     }
   }
 };
+
 const gh = (...args: string[]) =>
   execFileSync('gh', ['api', ...args], { encoding: 'utf8' }).trim();
+
 const main = (repo: string) =>
   gh(`repos/${repo}/git/ref/heads/main`, '--jq', '.object.sha');
+
 const publish = (path: string, tag: string) =>
   execFileSync(
     'pnpm',
     ['publish', path, '--no-git-checks', '--access', 'public', '--tag', tag],
     { stdio: 'inherit' },
   );
+
 type Services = {
   head: typeof main;
   get: typeof registry;

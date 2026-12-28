@@ -32,7 +32,7 @@ for (const key of ['node', 'web', 'workerd', 'cli', 'unplugin']) {
   unpack(join(source, `${key}.tgz`), cwd);
   const file = join(cwd, 'package.json');
   const pkg = read(file);
-  deepStrictEqual(pkg.name, key === 'cli' ? 'hostlib' : `@hostlib/${key}`);
+  deepStrictEqual(pkg.name, `@hostlib/${key}`);
   deepStrictEqual(pkg.scripts, undefined);
   pkg.version += '-rc.0';
   write(file, pkg);

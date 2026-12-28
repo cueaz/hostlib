@@ -17,8 +17,10 @@ if (typeof version !== 'string' || !/^\d+\.\d{8}\.\d+$/.test(version))
   throw new Error('Invalid workerd version');
 // Read the pinned tag without checking out or running any upstream code.
 using repo = mkdtempDisposableSync(join(tmpdir(), 'hostlib-license-'));
+
 const git = (...args: string[]) =>
   execFileSync('git', args, { cwd: repo.path });
+
 git('init', '--bare', '-q');
 git('remote', 'add', 'origin', 'https://github.com/cloudflare/workerd.git');
 git(

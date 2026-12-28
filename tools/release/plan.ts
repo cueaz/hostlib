@@ -14,23 +14,21 @@ import { compareCoverage, compareDeclarations } from './compatibility.ts';
 import { compare, nodeVersions, read, update, write } from './upstream.ts';
 
 export const packages = () => {
-  const lines = read(nodeVersions);
-  return new Map(
-    Object.entries({
-      cli: 'apps/cli',
-      unplugin: 'packages/unplugin',
-      web: 'packages/web',
-      workerd: 'packages/workerd',
-      node: 'packages/node',
-      ...Object.fromEntries(
-        Object.keys(lines).map((line) => [
-          `node${line}`,
-          `packages/node/lines/${line}`,
-        ]),
-      ),
-    }),
-  );
+  const directories = new Map([
+    ['cli', 'apps/cli'],
+    ['unplugin', 'packages/unplugin'],
+    ['web', 'packages/web'],
+    ['workerd', 'packages/workerd'],
+    ['node', 'packages/node'],
+  ]);
+
+  for (const line of Object.keys(read(nodeVersions))) {
+    directories.set(`node${line}`, `packages/node/lines/${line}`);
+  }
+
+  return directories;
 };
+
 export const pending = (tags: Set<string>) => {
   return [...packages()].flatMap(([key, dir]) => {
     const { name, version } = read(`${dir}/package.json`);
@@ -55,6 +53,7 @@ export const pending = (tags: Set<string>) => {
     ];
   });
 };
+
 // The plugin has no host index entries. Waiting for its first npm registration
 // must not stall host updates or mix unregistered packages into a host batch.
 export const releaseBatch = (
@@ -72,32 +71,49 @@ export const releaseBatch = (
     (item) => item.key === 'cli' || item.name === `@hostlib/${mode}`,
   );
 };
+
 export const bump = (version: string, minor: boolean) => {
   compare(version, version);
   const [major, m = 0, p = 0] = version.split('.').map(Number);
   return minor ? `${major}.${m + 1}.0` : `${major}.${m}.${p + 1}`;
 };
+
+// Before 1.0 only a maintainer editing the manifest can cross the major boundary.
+export const nextVersion = (
+  version: string,
+  change: 'major' | 'minor' | 'patch',
+) => {
+  compare(version, version);
+  if (version.startsWith('0.')) return bump(version, change === 'major');
+  if (change === 'major') return `${Number(version.split('.')[0]) + 1}.0.0`;
+  return bump(version, change === 'minor');
+};
+
 const pnpm = (...args: string[]) =>
   execFileSync('pnpm', args, { stdio: 'inherit' });
-const profiles = (version: string, items: Record<string, Inventory>) =>
-  Object.fromEntries(
-    Object.entries(items).map(([key, value]) => [
-      key.replace(/^node\/(?!v\d+\/)/, `node/v${version.split('.')[0]}/`),
-      Object.fromEntries(
-        Object.entries(value).map(([id, item]) => [
-          id,
-          {
-            ...item,
-            reason: item.reason?.replace(
-              /^node\/(?!v\d+\/)/,
-              `node/v${version.split('.')[0]}/`,
-            ),
-          },
-        ]),
-      ) as Inventory,
-    ]),
-  );
+
+// Normalize the primary Node line before comparing snapshots across a promotion.
+const profiles = (version: string, items: Record<string, Inventory>) => {
+  const major = version.split('.')[0];
+  const qualify = (path: string) =>
+    path.replace(/^node\/(?!v\d+\/)/, `node/v${major}/`);
+
+  const result: Record<string, Inventory> = Object.create(null);
+  for (const [path, declarations] of Object.entries(items)) {
+    const profile: Inventory = Object.create(null);
+    for (const [id, item] of Object.entries(declarations)) {
+      profile[id] = item.reason
+        ? { ...item, reason: qualify(item.reason) }
+        : item;
+    }
+    result[qualify(path)] = profile;
+  }
+
+  return result;
+};
+
 const inputs = (path: string) => read(`${path}/dist/versions.json`).inputs;
+
 export const aligned = (version: string, upstream: string) => {
   const base = `${upstream.split('.').slice(0, 2).join('.')}.0`;
   compare(upstream, version);
@@ -106,6 +122,12 @@ export const aligned = (version: string, upstream: string) => {
     throw new Error('Upstream version regression');
   return bump(version, false);
 };
+
+const impact = (breaking: boolean, added: boolean) => {
+  if (breaking) return 'major';
+  return added ? 'minor' : 'patch';
+};
+
 export const synchronize = async (host: string, refresh = update) => {
   using tmp = mkdtempDisposableSync(join(tmpdir(), 'hostlib-previous-'));
   write(join(tmp.path, 'package.json'), { type: 'module' });
@@ -179,28 +201,28 @@ export const synchronize = async (host: string, refresh = update) => {
         appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary);
     }
     planned.push(key);
-    if (key.startsWith('node') && key !== 'node')
-      lines[key.slice(4)] = aligned(
-        lines[key.slice(4)],
-        inputs(dir)['@types/node'],
-      );
-    else {
-      const file = `${dir}/package.json`;
-      const pkg = read(file);
-      pkg.version =
-        key === 'web'
-          ? changes.size
-            ? `${Number(pkg.version.split('.')[0]) + 1}.0.0`
-            : bump(pkg.version, delta.added)
-          : aligned(
-              pkg.version,
-              inputs(dir)[
-                key === 'node' ? '@types/node' : '@cloudflare/workers-types'
-              ],
-            );
-      write(file, pkg);
+    const upstream = inputs(dir);
+    if (/^node\d+$/.test(key)) {
+      const line = key.slice(4);
+      lines[line] = aligned(lines[line], upstream['@types/node']);
+      continue;
     }
+
+    const file = `${dir}/package.json`;
+    const pkg = read(file);
+    if (key === 'web') {
+      pkg.version = nextVersion(
+        pkg.version,
+        impact(changes.size > 0, delta.added),
+      );
+    } else {
+      const types =
+        key === 'node' ? '@types/node' : '@cloudflare/workers-types';
+      pkg.version = aligned(pkg.version, upstream[types]);
+    }
+    write(file, pkg);
   }
+
   if (report.issues.length)
     throw new Error(
       `Review required: ${JSON.stringify(report.issues.slice(0, 50))}`,
@@ -209,9 +231,10 @@ export const synchronize = async (host: string, refresh = update) => {
     throw new Error('Catalog changed without updated inputs');
   write(nodeVersions, lines);
   const cli = read('apps/cli/package.json');
-  cli.version = retired.length
-    ? `${Number(cli.version.split('.')[0]) + 1}.0.0`
-    : bump(cli.version, report.added || moved);
+  cli.version = nextVersion(
+    cli.version,
+    impact(retired.length > 0, report.added || moved),
+  );
   write('apps/cli/package.json', cli);
   pnpm('build');
   return true;

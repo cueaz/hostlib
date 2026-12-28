@@ -34,7 +34,9 @@ const parseSnapshot = (text: string) => {
   if (!records.size) throw new Error('Empty snapshot');
   return records;
 };
+
 const snapshot = new URL('../../apps/cli/dist/coverage.json', import.meta.url);
+
 const compare = (
   before: Map<string, RecordItem>,
   after: Map<string, RecordItem>,
@@ -71,8 +73,10 @@ const compare = (
 
 const [before, after] = process.argv.slice(2);
 if (!before) throw new Error('Expected a coverage snapshot');
+
 const readSnapshot = (file: string | URL) =>
   parseSnapshot(readFileSync(file, 'utf8'));
+
 const baseline = () => {
   if (before !== '--base') return readSnapshot(before);
   const base = process.env.BASE!;
@@ -87,6 +91,7 @@ const baseline = () => {
     }),
   );
 };
+
 const result = compare(baseline(), readSnapshot(after ?? snapshot));
 console.log(JSON.stringify(result, null, 2));
 if (before === '--base' && process.env.GITHUB_STEP_SUMMARY)

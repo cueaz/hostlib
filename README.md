@@ -51,7 +51,7 @@ Install only the packages your project uses. The CLI and build plugin are option
 | [@hostlib/web](packages/web/README.md) | Browser pages, workers, and audio worklets | `npm install @hostlib/web` |
 | [@hostlib/node](packages/node/README.md) | Node.js globals and built-in modules | `npm install @hostlib/node@24` |
 | [@hostlib/workerd](packages/workerd/README.md) | Cloudflare Workers APIs | `npm install @hostlib/workerd` |
-| [hostlib](apps/cli/README.md) | API search and code generation | `npm install -D hostlib` |
+| [@hostlib/cli](apps/cli/README.md) | API search and code generation | `npm install -D @hostlib/cli` |
 | [@hostlib/unplugin](packages/unplugin/README.md) | Keep globals local to lazy routes | `npm install -D @hostlib/unplugin` |
 
 ## When to use hostlib
@@ -168,8 +168,8 @@ Use the [CLI](apps/cli/README.md) to find an import or compare
 two environments.
 
 ```sh
-npx hostlib find FileHandle
-npx hostlib diff web/globals/window web/globals/service-worker
+npx @hostlib/cli find FileHandle
+npx @hostlib/cli diff web/globals/window web/globals/service-worker
 ```
 
 ## License

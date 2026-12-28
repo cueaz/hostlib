@@ -1,6 +1,6 @@
 {
-  "name": "hostlib",
-  "version": "2.1.2",
+  "name": "@hostlib/cli",
+  "version": "0.1.0",
   "description": "Find hostlib imports and generate TypeScript entry points for browsers, Node.js and Cloudflare Workers",
   "keywords": [
     "typescript",

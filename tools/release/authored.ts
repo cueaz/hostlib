@@ -5,10 +5,11 @@
  */
 
 import { execFileSync } from 'node:child_process';
-import { bump, packages } from './plan.ts';
+import { bump, nextVersion, packages } from './plan.ts';
 import { catalogRow, compare, nodeVersions, read, write } from './upstream.ts';
 
 type Change = 'major' | 'minor' | 'patch';
+
 const git = (...args: string[]) =>
   execFileSync('git', args, { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 });
 
@@ -51,14 +52,12 @@ export const authoredVersion = (
 ) => {
   compare(version, version);
   const aligned = key === 'workerd' || key.startsWith('node');
-  if (change === 'major') {
-    if (aligned)
-      throw new Error(
-        `Review breaking change to ${key} and set its release version explicitly`,
-      );
-    return `${Number(version.split('.')[0]) + 1}.0.0`;
-  }
-  return bump(version, !aligned && change === 'minor');
+  if (!aligned) return nextVersion(version, change);
+  if (change === 'major')
+    throw new Error(
+      `Review breaking change to ${key} and set its release version explicitly`,
+    );
+  return bump(version, false);
 };
 
 export const authored = (tags: Set<string>) => {

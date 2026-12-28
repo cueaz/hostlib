@@ -13,7 +13,7 @@ access to the names and 2FA enabled.
 | `@hostlib/web` | `web.tgz` | SemVer for the Web API snapshot |
 | `@hostlib/workerd` | `workerd.tgz` | Workers Types major and date, independent patch |
 | `@hostlib/unplugin` | `unplugin.tgz` | Independent SemVer for bundler adapters |
-| `hostlib` | `cli.tgz` | SemVer for the CLI and its bundled index |
+| `@hostlib/cli` | `cli.tgz` | SemVer for the CLI and its bundled index |
 
 Use `npm publish ./bootstrap/node.tgz --access public --tag next` and repeat
 for the other new names. The workflow compares each RC byte-for-byte
@@ -99,11 +99,16 @@ configuration. The pack step compiles the JavaScript. Changes to its direct
 dependency pins in the workspace catalog trigger a patch when no stronger
 change applies. A plugin-only release leaves the CLI version alone.
 
-| Commit | Web, CLI and unplugin | Node and workerd |
+Web, CLI and unplugin stay on 0.x until a maintainer explicitly sets
+1.0.0 in the individual package manifest on main. No commit prefix,
+breaking change footer, upstream type change or Node retirement can make
+that transition. The release bot rejects a proposed 0.x to 1.x patch.
+
+| Commit | Web, CLI and unplugin on 0.x | Node and workerd |
 | --- | --- | --- |
 | `fix`, `perf`, `revert` | patch | patch |
-| `feat` | minor | patch within the upstream line |
-| `!` or a breaking change footer | major | explicit migration required |
+| `feat` | patch | patch within the upstream line |
+| `!` or a breaking change footer | minor | explicit migration required |
 
 For a breaking migration across aligned lines, set the affected manifest
 versions and maintenance entries in `packages/node/versions.json`, including

@@ -37,6 +37,7 @@ it('selects the strongest conventional change within a release line', () => {
     assert.throws(() => authoredVersion(key, '22.2.1', 'major'), /Review/);
   }
 });
+
 it('scopes changes to the published tree and ignores reverted output', () => {
   using tmp = mkdtempDisposableSync(join(tmpdir(), 'authored-'));
   const cwd = tmp.path;
@@ -119,5 +120,22 @@ it('releases adapter sources and public types independently from the CLI', () =>
   assert.equal(check(), 'patch');
   commit('src/rollup.ts', 'feat: expose adapter');
   assert.equal(check(), 'minor');
-  assert.equal(authoredVersion('unplugin', '0.1.0', 'minor'), '0.2.0');
+  assert.equal(authoredVersion('unplugin', '0.1.0', 'minor'), '0.1.1');
+});
+
+it('keeps prerelease lines below 1.0 even with explicit breaking intent', () => {
+  for (const key of ['web', 'cli', 'unplugin']) {
+    for (const message of [
+      'feat!: new api',
+      'fix(web)!: remove api',
+      'feat: fields\n\nBREAKING CHANGE: remove name',
+    ]) {
+      assert.equal(
+        authoredVersion(key, '0.99.999', classify([message])!),
+        '0.100.0',
+      );
+    }
+    assert.equal(authoredVersion(key, '0.1.0', 'minor'), '0.1.1');
+    assert.equal(authoredVersion(key, '0.1.1', 'patch'), '0.1.2');
+  }
 });

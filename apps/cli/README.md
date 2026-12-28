@@ -1,4 +1,4 @@
-# hostlib
+# @hostlib/cli
 
 Find the right TypeScript import for a runtime API and generate typed entry points for your project.
 
@@ -8,11 +8,11 @@ Can a service worker use `clients`? Which Node.js module exports `FileHandle`?
 Search the bundled declaration index without installing each host package.
 
 ```sh
-npx hostlib find FileHandle
-npx hostlib find clients --json
-npx hostlib list
-npx hostlib explain node/fs/promises readFile
-npx hostlib diff web/globals/dedicated-worker web/globals/service-worker
+npx @hostlib/cli find FileHandle
+npx @hostlib/cli find clients --json
+npx @hostlib/cli list
+npx @hostlib/cli explain node/fs/promises readFile
+npx @hostlib/cli diff web/globals/dedicated-worker web/globals/service-worker
 ```
 
 Append `--json` to `find`, `list` or `diff` for scripts.
@@ -25,7 +25,7 @@ indexed by this CLI. Use `--version` for the CLI itself.
 Use Node.js 24.11 or newer. Install the CLI and the libraries you target.
 
 ```sh
-npm install -D hostlib @hostlib/web @hostlib/node@24
+npm install -D @hostlib/cli @hostlib/web @hostlib/node@24
 npx hostlib generate web --profile service-worker
 npx hostlib generate node --version 24
 ```
@@ -83,7 +83,7 @@ Install the optional peers locally alongside the CLI. Pin the dependency
 versions in your lockfile for reproducible output.
 
 ```sh
-npm install -D hostlib typescript workerd
+npm install -D @hostlib/cli typescript workerd
 npx hostlib generate workerd --date 2025-05-01 --flag nodejs_compat
 npx hostlib check workerd --date 2025-05-01 --flag nodejs_compat
 ```

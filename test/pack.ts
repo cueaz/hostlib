@@ -24,32 +24,39 @@ import { verifyNodePackage } from './node-modules.ts';
 
 const directory = (name: string) =>
   name === 'cli' ? 'apps/cli' : `packages/${name}`;
+
 const packages = [...hostNames, 'cli'];
+
 const publishedFiles = (name: string) =>
   files(`${directory(name)}/dist`).filter(
     (path) => path !== 'apps/cli/dist/coverage.json',
   );
-const packageName = (name: string) =>
-  name === 'cli' ? 'hostlib' : `@hostlib/${name}`;
+
+const packageName = (name: string) => `@hostlib/${name}`;
+
 const files = (dir: string) =>
   readdirSync(dir, { recursive: true, withFileTypes: true })
     .filter((file) => file.isFile())
     .map((file) => join(file.parentPath, file.name))
     .sort();
+
 const snapshot = () =>
   new Map(
     packages.flatMap(publishedFiles).map((file) => [file, readFileSync(file)]),
   );
+
 const compare = (baseline: Map<string, Buffer>) => {
   const current = snapshot();
   deepStrictEqual([...current.keys()], [...baseline.keys()]);
   for (const [file, contents] of current)
     ok(contents.equals(baseline.get(file)!), `Unstable output: ${file}`);
 };
+
 const build = () =>
   execFileSync(process.execPath, ['tools/generator/index.ts'], {
     stdio: 'inherit',
   });
+
 build();
 const baseline = snapshot();
 build();
@@ -57,8 +64,10 @@ compare(baseline);
 
 using consumer = mkdtempDisposableSync(join(tmpdir(), 'hostlib-consumer-'));
 const cwd = consumer.path;
+
 const installed = (name: string) =>
   join(cwd, 'node_modules', packageName(name));
+
 for (const name of packages) {
   execFileSync(
     'pnpm',
@@ -208,6 +217,7 @@ ok(!emitted.includes('import') && !emitted.includes('@hostlib'));
 const webExports = JSON.parse(
   readFileSync(join(installed('web'), 'package.json'), 'utf8'),
 ).exports;
+
 const runtimes = Object.keys(webExports)
   .filter((key) => !key.includes('*') && webExports[key])
   .map((key) => webExports[key].default);
@@ -216,11 +226,13 @@ for (const path of runtimes)
   ok(!readFileSync(join(installed('web'), path), 'utf8').includes('import '));
 const coverage = verifyNodePackage(cwd, Object.keys(manifest));
 const example = join(cwd, 'lines.mts');
+
 const primary = Number(
   JSON.parse(
     readFileSync(join(installed('node'), 'package.json'), 'utf8'),
   ).version.split('.')[0],
 );
+
 const majors = [...lines, primary];
 writeFileSync(
   example,
@@ -328,6 +340,7 @@ const run = (...args: string[]) =>
     stdio: 'pipe',
     maxBuffer: 32 * 1024 * 1024,
   });
+
 match(run('--help'), /hostlib generate/);
 deepStrictEqual(JSON.parse(run('find', '__missing__', '--json')), []);
 ok(
@@ -533,6 +546,7 @@ for (const peer of ['typescript', 'workerd'])
   );
 // Both distribution paths must preserve the same declarations and wrappers.
 const standard = join(installed('workerd'), 'dist');
+
 const { inputs } = JSON.parse(
   readFileSync(join(standard, 'versions.json'), 'utf8'),
 );
@@ -544,10 +558,12 @@ run(
   '--out',
   'standard',
 );
+
 const modules = (dir: string) =>
   files(dir)
     .filter((file) => file.endsWith('.js') || file.endsWith('.d.ts'))
     .map((file) => file.slice(dir.length + 1));
+
 const generated = join(cwd, 'standard');
 deepStrictEqual(modules(generated), modules(standard));
 for (const file of modules(standard)) {

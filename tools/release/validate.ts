@@ -10,6 +10,7 @@ import { changes, inventory } from '../supply.ts';
 
 const git = (...args: string[]) =>
   execFileSync('git', args, { encoding: 'utf8' });
+
 const manifests = [
   'apps/cli',
   'packages/node',
@@ -17,6 +18,7 @@ const manifests = [
   'packages/workerd',
   'packages/unplugin',
 ].map((dir) => `${dir}/package.json`);
+
 const allowed = new Set([
   ...manifests,
   'package.json',
@@ -24,8 +26,10 @@ const allowed = new Set([
   'pnpm-workspace.yaml',
   'packages/node/versions.json',
 ]);
+
 const generated =
   /^(?:apps\/cli\/dist\/[\w.-]+\.json|packages\/(?:web|node|workerd)\/dist\/.+|packages\/node\/lines\/\d+\/.+)$/;
+
 const normalizeRoot = (text: string) => {
   const root = JSON.parse(text);
   for (const [name, value] of Object.entries(root.devDependencies))
@@ -33,10 +37,13 @@ const normalizeRoot = (text: string) => {
       delete root.devDependencies[name];
   return root;
 };
+
 const input =
   /^ {2}(?:'?(?:@types\/node|@cloudflare\/workers-types|@webref\/[a-z]+|@mdn\/browser-compat-data|workerd|kdljs|webidl2|bcd-idl-mapper|jsonc-parser)'?: |node\d+: npm:@types\/node@)\d+\.\d+\.\d+$/;
+
 const generator =
   /^ {2}'@typescript\/dom-lib-generator': https:\/\/codeload\.github\.com\/microsoft\/TypeScript-DOM-lib-generator\/tar\.gz\/[a-f0-9]{40}$/;
+
 const workspace = (text: string) =>
   text.split('\n').filter((line) => !input.test(line) && !generator.test(line));
 
@@ -66,6 +73,13 @@ export const validateIndex = () => {
     if (typeof candidate.version !== 'string')
       throw new Error('Invalid package version');
     match(candidate.version, /^\d+\.\d+\.\d+$/);
+    if (
+      original.version.startsWith('0.') &&
+      !candidate.version.startsWith('0.')
+    )
+      throw new Error(
+        'Graduation from 0.x requires an explicit manifest change on main',
+      );
     deepStrictEqual(candidate, { ...original, version: candidate.version });
   }
   deepStrictEqual(
@@ -78,4 +92,5 @@ export const validateIndex = () => {
   );
   return files;
 };
+
 if (import.meta.main) validateIndex();

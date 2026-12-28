@@ -26,8 +26,10 @@ if (
   !process.cwd().split('/').at(-1)?.startsWith('hostlib-matrix-')
 )
   throw new Error('Expected disposable matrix workspace');
+
 const git = (...args: string[]) =>
   execFileSync('git', args, { encoding: 'utf8' }).trim();
+
 git('init', '-q');
 for (const [key, value] of Object.entries({
   'user.name': 'test',
@@ -42,15 +44,18 @@ const pkg = read(primary);
 const major = pkg.version.split('.')[0] as string;
 const older = read(nodeVersions);
 const previous = Object.keys(older).at(-1);
+
 const pins = Object.keys(older).map(
   (line) =>
     read(`packages/node/lines/${line}/dist/versions.json`).inputs[
       '@types/node'
     ] as string,
 );
+
 const latest = read('packages/node/dist/versions.json').inputs[
   '@types/node'
 ] as string;
+
 const schedule: Schedule = Object.fromEntries(
   Object.keys(older).map((line) => [
     `v${line}`,
@@ -64,8 +69,10 @@ schedule[`v${major}`] = {
   maintenance: '2031-01-01',
   end: '2032-12-31',
 };
+
 const pnpm = (...args: string[]) =>
   execFileSync('pnpm', args, { stdio: 'inherit' });
+
 const refresh = (day: string) => (host: string) =>
   update(
     host,
@@ -73,11 +80,14 @@ const refresh = (day: string) => (host: string) =>
     async () => schedule,
     day,
   );
+
 const tags = new Set<string>();
+
 const finalize = () => {
   for (const item of pending(tags)) tags.add(item.tag);
   deepStrictEqual(pending(tags), []);
 };
+
 const checkpoint = (message: string) => {
   git('add', '-A');
   if (tags.size) validateIndex();
@@ -129,12 +139,19 @@ const exercise = async (name: string) => {
   for (const item of pending(tags)) await rehearse(dir, item.key);
   checkpoint(name);
 };
+
 if (previous) await exercise('current');
 else pnpm('test:pack');
 strictEqual(await refresh('2030-06-01')('node'), false);
 strictEqual(await refresh('2030-12-31')('node'), false);
 if (previous) {
+  const before = read('apps/cli/package.json').version;
   strictEqual(await synchronize('node', refresh('2031-01-01')), true);
+  if (before.startsWith('0.'))
+    strictEqual(
+      read('apps/cli/package.json').version,
+      `0.${Number(before.split('.')[1]) + 1}.0`,
+    );
   deepStrictEqual(read(nodeVersions), {});
   deepStrictEqual(readdirSync('packages/node/lines'), []);
   deepStrictEqual(

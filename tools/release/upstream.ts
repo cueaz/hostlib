@@ -10,11 +10,14 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { type Schedule, selectLines } from './lifecycle.ts';
 
 export const read = (path: string) => JSON.parse(readFileSync(path, 'utf8'));
+
 export const write = (path: string, data: unknown) =>
   writeFileSync(path, `${JSON.stringify(data, null, 2)}\n`);
+
 export const nodeVersions = 'packages/node/versions.json';
 const catalog = 'pnpm-workspace.yaml';
 const stable = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
+
 export const compare = (a: string, b: string) => {
   if (!stable.test(a) || !stable.test(b))
     throw new Error('Expected stable versions');
@@ -22,12 +25,14 @@ export const compare = (a: string, b: string) => {
     [i = 0, j = 0, k = 0] = b.split('.').map(Number);
   return x - i || y - j || z - k;
 };
+
 const minimumAge = 48 * 3600_000;
 type Metadata = {
   versions: Record<string, { deprecated?: string }>;
   time: Record<string, string>;
   'dist-tags': { latest: string };
 };
+
 export const candidates = (data: Metadata, now = Date.now()) => {
   const latest = data['dist-tags'].latest;
   if (!stable.test(latest) || !data.versions[latest])
@@ -42,6 +47,7 @@ export const candidates = (data: Metadata, now = Date.now()) => {
     )
     .sort((a, b) => compare(b, a));
 };
+
 // Only idempotent metadata reads are retried. Invalid JSON and policy
 // failures must surface immediately, without falling back to stale inputs.
 export const metadata = async <T>(
@@ -84,6 +90,7 @@ export const metadata = async <T>(
     await wait(Math.max(delay, retry));
   }
 };
+
 const releases = async (name: string) => {
   const data = await metadata<Metadata>(
     `https://registry.npmjs.org/${name.replace('/', '%2F')}`,
@@ -103,7 +110,9 @@ const releases = async (name: string) => {
   if (!versions.length) throw new Error(`No eligible release: ${name}`);
   return versions;
 };
+
 type GeneratorLock = { packages: Record<string, { version?: string }> };
+
 // WebIDL is filtered by BCD and the generator's own overrides. Updating
 // either side independently can produce dangling references or remove APIs.
 export const webVersion = (
@@ -127,6 +136,7 @@ export const webVersion = (
     );
   return version;
 };
+
 export const paired = (runtime: string[], types: string[]) => {
   const index = new Map(
     [...types].reverse().map((v) => [v.slice(v.indexOf('.')), v]),
@@ -154,10 +164,12 @@ export const catalogRow = (content: readonly string[], name: string) => {
     throw new Error(`Expected one catalog entry for ${name}`);
   return matches[0]!;
 };
+
 const nodeSchedule = () =>
   metadata<Schedule>(
     'https://raw.githubusercontent.com/nodejs/Release/main/schedule.json',
   );
+
 export const update = async (
   host: string,
   lookup = releases,
