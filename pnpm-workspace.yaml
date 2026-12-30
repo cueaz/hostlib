@@ -24,7 +24,7 @@ catalog:
   '@webref/idl': 3.87.0
   'bcd-idl-mapper': 3.0.2
   'jsonc-parser': 3.3.1
-  'kdljs': 0.3.1
+  'kdljs': 0.3.2
   'webidl2': 24.5.0
 
 catalogMode: strict

@@ -223,8 +223,8 @@ catalogs:
       specifier: 3.3.1
       version: 3.3.1
     kdljs:
-      specifier: 0.3.1
-      version: 0.3.1
+      specifier: 0.3.2
+      version: 0.3.2
     magic-string:
       specifier: 1.4.5
       version: 1.4.5
@@ -342,7 +342,7 @@ importers:
         version: 3.3.1
       kdljs:
         specifier: 'catalog:'
-        version: 0.3.1
+        version: 0.3.2
       webidl2:
         specifier: 'catalog:'
         version: 24.5.0
@@ -666,8 +666,8 @@ packages:
   jsonc-parser@3.3.1:
     resolution: {integrity: sha512-HUgH65KyejrUFPvHFPbqOY0rsFip3Bo5wb4ngvdi1EpCYWUQDC5V+Y7mZws+DLkr4M//zQJoanu1SP+87Dv1oQ==}
 
-  kdljs@0.3.1:
-    resolution: {integrity: sha512-8w+bdrqDHkyF2XP7RSvz3EWN4UVFM4L8cKUKLCuRXalJ/g32ZZC4qoia8it7Bx1qz5UdYFD5rU1DW86U8uABhg==}
+  kdljs@0.3.2:
+    resolution: {integrity: sha512-s8KbHcaYnSMTZBZCS1go/NzohSQHf6Nr+xBrus5CXgGKyNcpcStwOpVFf/HJaAjfxTB4jgkDXitI7ibIyFpjvQ==}
 
   magic-string@1.4.5:
     resolution: {integrity: sha512-oLLC2+YvQUfAa+vxoufE/yc1icb87M9iXIRqAoR/2EhE/8cb3SF/+Gi0c2By1B+5Vz2e2vQtUvHiu1+63Znh+w==}
@@ -957,7 +957,7 @@ snapshots:
 
   jsonc-parser@3.3.1: {}
 
-  kdljs@0.3.1:
+  kdljs@0.3.2:
     dependencies:
       chevrotain: 13.6.0
 
