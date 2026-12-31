@@ -1,6 +1,6 @@
 /**
  * @license
- * Adapted by hostlib from workerd@1.20261223.1/2026-12-23.d.ts
+ * Adapted by hostlib from workerd@1.20261227.1/2026-12-27.d.ts
  * Copyright (c) Cloudflare. All rights reserved.
  * Copyright (c) Microsoft Corporation. All rights reserved.
  * SPDX-License-Identifier: Apache-2.0

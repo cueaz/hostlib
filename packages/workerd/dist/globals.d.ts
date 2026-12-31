@@ -1,6 +1,6 @@
 /**
  * @license
- * Adapted by hostlib from workerd@1.20261223.1/2026-12-23.d.ts
+ * Adapted by hostlib from workerd@1.20261227.1/2026-12-27.d.ts
  * SPDX-License-Identifier: Apache-2.0
  * See dist/LICENSES/workerd.txt in the package.
  */
@@ -1841,11 +1841,11 @@ interface KVNamespace<Key extends string = string> {
     getWithMetadata<ExpectedValue = unknown, Metadata = unknown>(key: Key, options: KVNamespaceGetOptions<"json">): Promise<KVNamespaceGetWithMetadataResult<ExpectedValue, Metadata>>;
     getWithMetadata<Metadata = unknown>(key: Key, options: KVNamespaceGetOptions<"arrayBuffer">): Promise<KVNamespaceGetWithMetadataResult<ArrayBuffer, Metadata>>;
     getWithMetadata<Metadata = unknown>(key: Key, options: KVNamespaceGetOptions<"stream">): Promise<KVNamespaceGetWithMetadataResult<ReadableStream, Metadata>>;
-    getWithMetadata<Metadata = unknown>(key: Array<Key>, type: "text"): Promise<Map<string, KVNamespaceGetWithMetadataResult<string, Metadata>>>;
-    getWithMetadata<ExpectedValue = unknown, Metadata = unknown>(key: Array<Key>, type: "json"): Promise<Map<string, KVNamespaceGetWithMetadataResult<ExpectedValue, Metadata>>>;
-    getWithMetadata<Metadata = unknown>(key: Array<Key>, options?: Partial<KVNamespaceGetOptions<undefined>>): Promise<Map<string, KVNamespaceGetWithMetadataResult<string, Metadata>>>;
-    getWithMetadata<Metadata = unknown>(key: Array<Key>, options?: KVNamespaceGetOptions<"text">): Promise<Map<string, KVNamespaceGetWithMetadataResult<string, Metadata>>>;
-    getWithMetadata<ExpectedValue = unknown, Metadata = unknown>(key: Array<Key>, options?: KVNamespaceGetOptions<"json">): Promise<Map<string, KVNamespaceGetWithMetadataResult<ExpectedValue, Metadata>>>;
+    getWithMetadata<Metadata = unknown>(key: Array<Key>, type: "text"): Promise<Map<string, KVNamespaceGetWithMetadataResult<string, Metadata> | null>>;
+    getWithMetadata<ExpectedValue = unknown, Metadata = unknown>(key: Array<Key>, type: "json"): Promise<Map<string, KVNamespaceGetWithMetadataResult<ExpectedValue, Metadata> | null>>;
+    getWithMetadata<Metadata = unknown>(key: Array<Key>, options?: Partial<KVNamespaceGetOptions<undefined>>): Promise<Map<string, KVNamespaceGetWithMetadataResult<string, Metadata> | null>>;
+    getWithMetadata<Metadata = unknown>(key: Array<Key>, options?: KVNamespaceGetOptions<"text">): Promise<Map<string, KVNamespaceGetWithMetadataResult<string, Metadata> | null>>;
+    getWithMetadata<ExpectedValue = unknown, Metadata = unknown>(key: Array<Key>, options?: KVNamespaceGetOptions<"json">): Promise<Map<string, KVNamespaceGetWithMetadataResult<ExpectedValue, Metadata> | null>>;
     delete(key: Key): Promise<void>;
 }
 interface KVNamespaceListOptions {
@@ -12535,10 +12535,14 @@ type BrowserRunJsonErrorResponse = BrowserRunErrorResponse & {
 };
 /** Session-scoped guardrails applied when acquiring a browser session. */
 type BrowserRunAcquireGuardrails = {
-    /** Domains that the browser may access. An empty list denies all domains. */
+    /** Domains that the browser may access (up to 50 hostname patterns). An empty list denies all domains. */
     allowedDomains?: string[];
-    /** Named domain sets that the browser may access. */
+    /** Named domain sets or HTTPS URLs of domains that the browser may access (up to 4 entries). */
     allowedDomainSets?: string[];
+    /** Domains that the browser may not access (up to 50 hostname patterns). Takes precedence over allowlists; does not block WebRTC UDP on its own. */
+    deniedDomains?: string[];
+    /** Named domain sets or HTTPS URLs of domains that the browser may not access (up to 4 entries). */
+    deniedDomainSets?: string[];
 };
 /** Options for acquiring a new browser session. */
 type BrowserRunAcquireOptions = {
