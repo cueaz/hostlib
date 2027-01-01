@@ -238,8 +238,8 @@ catalogs:
       specifier: 7.1.2
       version: 7.1.2
     unplugin:
-      specifier: 3.3.0
-      version: 3.3.0
+      specifier: 3.8.0
+      version: 3.8.0
     webidl2:
       specifier: 24.5.0
       version: 24.5.0
@@ -306,7 +306,7 @@ importers:
         version: 1.4.5
       unplugin:
         specifier: 'catalog:'
-        version: 3.3.0
+        version: 3.8.0
 
   packages/web: {}
 
@@ -487,6 +487,9 @@ packages:
 
   '@mdn/browser-compat-data@8.1.8':
     resolution: {integrity: sha512-+RK7inkLeZ70kr9Mo+Y81JjZMpQIt0Sx40tHHU0hXGDSdf9YvlawH+4WlUpP3SE8rFLmjqGiTzL+qPPPnncWDw==}
+
+  '@rolldown/pluginutils@1.1.2':
+    resolution: {integrity: sha512-9r1cDtD0TxNBF9lVoW3Xj29xy+K+6581w4SN++wpqCDp+PG7i6hL1iU6H3pxy0ULkApALahn4s8uvN/AsKAIWA==}
 
   '@tsconfig/bases@1.0.31':
     resolution: {integrity: sha512-0RSRB5q/WwVggSdYLt+tL4/JwTb+kZaDAm1ET3VDV70iWXSTiatc171LPE+bdarpq1X7yUhj2yL3HAH4Tm483g==}
@@ -695,11 +698,12 @@ packages:
   undici-types@8.9.0:
     resolution: {integrity: sha512-KTDyRTYX8sWmKXAikPHHSyc63CRPETMctyjKFupcC6OBLXT3xsN0e9aF7m+mIXutFWpUXuedtowG7iLOzp0kQg==}
 
-  unplugin@3.3.0:
-    resolution: {integrity: sha512-qa66K+crbfyE6JK10GjvbJeRrOsuC/JpbnHctfyp/i4oBTxWOzJfRZyDiOk1PtErMFRu8JhsU/wPvOdBNWe5Rg==}
+  unplugin@3.8.0:
+    resolution: {integrity: sha512-41GuRch/ihay31XndI1aSC1hvZm8a2JcqlWrC+YJjwIDSbnjALsSlii0uKJ9p0SIUjrlz1yZkZMaZ3dyiId3tg==}
     engines: {node: ^20.19.0 || >=22.12.0}
     peerDependencies:
       '@farmfe/core': '*'
+      '@rsbuild/core': '*'
       '@rspack/core': '*'
       bun-types-no-globals: '*'
       esbuild: '*'
@@ -710,6 +714,8 @@ packages:
       webpack: '*'
     peerDependenciesMeta:
       '@farmfe/core':
+        optional: true
+      '@rsbuild/core':
         optional: true
       '@rspack/core':
         optional: true
@@ -842,6 +848,8 @@ snapshots:
       '@jridgewell/sourcemap-codec': 1.6.0
 
   '@mdn/browser-compat-data@8.1.8': {}
+
+  '@rolldown/pluginutils@1.1.2': {}
 
   '@tsconfig/bases@1.0.31': {}
 
@@ -999,9 +1007,10 @@ snapshots:
 
   undici-types@8.9.0: {}
 
-  unplugin@3.3.0:
+  unplugin@3.8.0:
     dependencies:
       '@jridgewell/remapping': 2.3.5
+      '@rolldown/pluginutils': 1.1.2
       picomatch: 4.0.7
       webpack-virtual-modules: 0.6.2
 
