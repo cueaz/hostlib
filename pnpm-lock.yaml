@@ -247,8 +247,6 @@ catalogs:
       specifier: 1.20261227.1
       version: 1.20261227.1
 
-pnpmfileChecksum: sha256-5uTAfUlcOll7R+maPJF6E+V96MebGy+j9f93rZue30Y=
-
 importers:
 
   .:

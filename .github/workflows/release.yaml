@@ -44,7 +44,7 @@ jobs:
         with:
           node-version-file: .node-version
       - run: node tools/actions.ts
-      - run: pnpm install --ignore-scripts --frozen-lockfile
+      - run: pnpm install --ignore-scripts --frozen-lockfile --ignore-pnpmfile
       - run: node tools/supply.ts
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}

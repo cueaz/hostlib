@@ -6,7 +6,7 @@ Use the Node version in `.node-version` and pnpm pinned in `package.json`.
 Run from the repository root in a clean checkout on a host supported by workerd.
 
 ```sh
-pnpm install --ignore-scripts --frozen-lockfile
+pnpm install --ignore-scripts --frozen-lockfile --ignore-pnpmfile
 pnpm test
 pnpm check:generated
 pnpm test:pack

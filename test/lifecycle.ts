@@ -110,7 +110,12 @@ if (previous) {
   write(primary, { ...pkg, version: older[previous] });
   delete older[previous];
   write(nodeVersions, older);
-  pnpm('install', '--ignore-scripts', '--no-frozen-lockfile');
+  pnpm(
+    'install',
+    '--ignore-scripts',
+    '--no-frozen-lockfile',
+    '--ignore-pnpmfile',
+  );
   execFileSync(process.execPath, ['tools/supply.ts'], { stdio: 'inherit' });
   pnpm('build');
   checkpoint('baseline');

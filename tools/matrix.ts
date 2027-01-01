@@ -55,10 +55,11 @@ for (const path of paths) {
   copyFileSync(path, dest);
 }
 if (host === 'node') {
-  execFileSync('pnpm', ['install', '--ignore-scripts', '--frozen-lockfile'], {
-    cwd,
-    stdio: 'inherit',
-  });
+  execFileSync(
+    'pnpm',
+    ['install', '--ignore-scripts', '--frozen-lockfile', '--ignore-pnpmfile'],
+    { cwd, stdio: 'inherit' },
+  );
   execFileSync(process.execPath, ['test/lifecycle.ts'], {
     cwd,
     stdio: 'inherit',
@@ -89,7 +90,12 @@ if (host === 'node') {
   writeFileSync(file, catalog.join('\n'));
   const run = (...args: string[]) =>
     execFileSync('pnpm', args, { cwd, stdio: 'inherit' });
-  run('install', '--ignore-scripts', '--no-frozen-lockfile');
+  run(
+    'install',
+    '--ignore-scripts',
+    '--no-frozen-lockfile',
+    '--ignore-pnpmfile',
+  );
   execFileSync(process.execPath, ['tools/supply.ts'], {
     cwd,
     stdio: 'inherit',

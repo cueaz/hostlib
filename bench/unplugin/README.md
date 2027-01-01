@@ -9,7 +9,7 @@ in the current directory, so use a fresh temporary directory for each run.
 set -eu
 root=$PWD
 work=$(mktemp -d)
-pnpm install --ignore-scripts --frozen-lockfile
+pnpm install --ignore-scripts --frozen-lockfile --ignore-pnpmfile
 pnpm build
 HOSTLIB_CANDIDATES="$work/artifacts" pnpm test:pack
 pnpm --filter @hostlib/unplugin pack --pack-destination "$work"

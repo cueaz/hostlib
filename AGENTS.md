@@ -10,8 +10,10 @@ whole project. Start with the import a consumer would write. Check the
    existing edits there first. Run one build or packaging pipeline at a time.
 2. Use the Node version in `.node-version` and pnpm pinned by `packageManager`
    in `package.json`. The build Node version does not determine target support.
-3. Run `pnpm install --ignore-scripts --frozen-lockfile`, then `pnpm build`.
-   Use a platform supported by workerd. PR checks need no publishing secrets.
+3. Run `pnpm install --ignore-scripts --frozen-lockfile --ignore-pnpmfile`,
+   then `pnpm build`. Use a platform supported by workerd. PR checks need no
+   publishing secrets. Use `--ignore-pnpmfile` when updating the lockfile too:
+   `.pnpmfile.mjs` is only for packing. Do not disable it for pack or publish.
 4. Trace a declaration with `pnpm hostlib explain node/fs/promises readFile`.
    Use `pnpm hostlib list` to inspect the profiles in the current build.
 

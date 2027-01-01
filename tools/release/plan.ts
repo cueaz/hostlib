@@ -141,7 +141,12 @@ export const synchronize = async (host: string, refresh = update) => {
     if (key !== 'cli' && key !== 'unplugin')
       cpSync(`${path}/dist`, join(tmp.path, key, 'dist'), { recursive: true });
   if (!(await refresh(host))) return false;
-  pnpm('install', '--ignore-scripts', '--no-frozen-lockfile');
+  pnpm(
+    'install',
+    '--ignore-scripts',
+    '--no-frozen-lockfile',
+    '--ignore-pnpmfile',
+  );
   audit(
     execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(),
   );
