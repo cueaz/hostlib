@@ -21,5 +21,8 @@
       ],
       "enabled": false
     }
-  ]
+  ],
+  "automerge": true,
+  "automergeStrategy": "squash",
+  "automergeType": "pr"
 }
